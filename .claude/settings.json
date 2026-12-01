@@ -1,0 +1,6 @@
+{
+	"extraKnownMarketplaces": {
+		"konecty-hub": { "source": { "source": "github", "repo": "konecty/codebase-skills" } }
+	},
+	"enabledPlugins": { "konecty-processo@konecty-hub": true }
+}
