@@ -16,6 +16,7 @@ import * as adminCredentialsDomain from './domains/adminCredentials';
 import * as adminMcpAccessDomain from './domains/adminMcpAccess';
 import * as adminMetaDomain from './domains/adminMeta';
 import * as adminMetaBulkDomain from './domains/adminMetaBulk';
+import * as adminModulesDomain from './domains/adminModules';
 import * as adminServiceAccountsDomain from './domains/adminServiceAccounts';
 import * as authDomain from './domains/auth';
 import * as changeUserDomain from './domains/changeUser';
@@ -974,6 +975,15 @@ export class KonectyClient {
 		options?: adminMetaBulkDomain.ApplyMetaBulkOptions,
 	): Promise<adminMetaBulkDomain.ApplyMetaBulkResult> {
 		return adminMetaBulkDomain.applyMetaBulk({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, items, options);
+	}
+
+	/**
+	 * GET /api/modules — módulos versionados e as migrações aplicadas. Admin, ou service account com
+	 * `capabilities: ['metaApply']`. Nunca lança: erro volta como `{success: false, status, errors}`.
+	 * Par do `list_modules` no SDK Python.
+	 */
+	async listModules(): Promise<adminModulesDomain.ListModulesResult> {
+		return adminModulesDomain.listModules({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey });
 	}
 
 	/**
