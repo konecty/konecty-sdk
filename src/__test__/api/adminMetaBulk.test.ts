@@ -188,7 +188,7 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(result).to.deep.equal({ success: false, status: 502, errors: [{ message: '502' }] });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_module_goes_in_body
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
 		it('CASE module-body: module goes in the body when given', async () => {
 			let receivedBody: unknown = null;
 			server.use(
@@ -206,7 +206,7 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(receivedBody).to.deep.equal({ items: [ITEM], module: MODULE });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_module_absent_from_body
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
 		it('CASE module-absent: module is left out when not given', async () => {
 			let receivedBody: Record<string, unknown> = {};
 			server.use(
@@ -220,11 +220,13 @@ describe('Konecty Admin Meta Bulk', () => {
 			);
 
 			await client().applyMetaBulk([ITEM]);
+			expect(receivedBody).to.not.have.property('module');
 
+			await client().applyMetaBulk([ITEM], { module: undefined });
 			expect(receivedBody).to.not.have.property('module');
 		});
 
-		// Python: tests/test_meta_bulk.py::test_module_result_passthrough
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
 		it('CASE module-result: module result (real and dry-run) comes back untouched', async () => {
 			const real = {
 				name: 'modulo-demo',
@@ -251,7 +253,7 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(second).to.deep.equal({ success: true, data: { ...base, module: dry } });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_400_invalid_module
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
 		it('CASE module-400: invalid module error becomes [{message}]', async () => {
 			const error = 'migração 0002-x: operação `dropCollection` não permitida';
 			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(400), ctx.json({ error }))));
@@ -261,7 +263,7 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(result).to.deep.equal({ success: false, status: 400, errors: [{ message: error }] });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_409_module_busy
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
 		it('CASE module-409: module being applied by another pod becomes [{message}]', async () => {
 			const error = 'modulo-demo está sendo aplicado por pod-a desde 2026-12-17T14:02:00.000Z; tente de novo';
 			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(409), ctx.json({ error }))));
@@ -271,7 +273,7 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(result).to.deep.equal({ success: false, status: 409, errors: [{ message: error }] });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_422_migration_failed
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
 		it('CASE module-422: failed migration keeps the error message and status 422', async () => {
 			const body = {
 				applied: 1,
@@ -352,8 +354,8 @@ describe('Konecty Admin Meta Bulk', () => {
 			},
 		];
 
-		// Python: tests/test_meta_bulk.py::test_list_modules_success
-		it('CASE modules-ok: GET /api/modules returns the bare array as data', async () => {
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE list-modules-ok: GET /api/modules returns the bare array as data', async () => {
 			let receivedAuthorization: string | null = null;
 			server.use(
 				rest.get(`${ENDPOINT}/api/modules`, (req, res, ctx) => {
@@ -368,8 +370,8 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(result).to.deep.equal({ success: true, data: records });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_list_modules_403_text
-		it('CASE modules-403-text: plain-text Forbidden becomes [{message}]', async () => {
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE list-modules-403: plain-text Forbidden becomes [{message}]', async () => {
 			server.use(rest.get(`${ENDPOINT}/api/modules`, (_req, res, ctx) => res.once(ctx.status(403), ctx.text('Forbidden'))));
 
 			const result = await client().listModules();
@@ -377,8 +379,8 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(result).to.deep.equal({ success: false, status: 403, errors: [{ message: 'Forbidden' }] });
 		});
 
-		// Python: tests/test_meta_bulk.py::test_list_modules_network_error
-		it('CASE modules-network: no answer at all gives status 0 and a message', async () => {
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE list-modules-network: no answer at all gives status 0 and a message', async () => {
 			server.use(rest.get(`${ENDPOINT}/api/modules`, (_req, res) => res.networkError('connection refused')));
 
 			const result = await client().listModules();
