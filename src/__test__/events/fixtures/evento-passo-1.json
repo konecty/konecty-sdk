@@ -1,0 +1,108 @@
+{
+  "metaName": "Contact",
+  "operation": "update",
+  "data": {
+    "_id": "8q4DKyAHtHqJsarD7",
+    "phone": [
+      {
+        "countryCode": 55,
+        "phoneNumber": "5199990000"
+      }
+    ]
+  },
+  "original": {
+    "_id": "8q4DKyAHtHqJsarD7",
+    "name": {
+      "first": "Paulo",
+      "last": "Lima",
+      "full": "Paulo Lima"
+    },
+    "status": "lead",
+    "_user": [
+      {
+        "_id": "HgshHhoRvx3hH7oFY",
+        "group": {
+          "_id": "erAK6RD8DCStdS4Fb",
+          "name": "ADMIN"
+        },
+        "name": "Ana",
+        "active": true
+      }
+    ],
+    "code": 1,
+    "_createdAt": "2026-12-18T15:15:26.646Z",
+    "_createdBy": {
+      "_id": "HgshHhoRvx3hH7oFY",
+      "name": "Ana",
+      "group": {
+        "_id": "erAK6RD8DCStdS4Fb",
+        "name": "ADMIN"
+      }
+    },
+    "_updatedAt": "2026-12-18T15:15:26.646Z",
+    "_updatedBy": {
+      "_id": "HgshHhoRvx3hH7oFY",
+      "name": "Ana",
+      "group": {
+        "_id": "erAK6RD8DCStdS4Fb",
+        "name": "ADMIN"
+      }
+    }
+  },
+  "full": {
+    "_id": "8q4DKyAHtHqJsarD7",
+    "name": {
+      "first": "Paulo",
+      "last": "Lima",
+      "full": "Paulo Lima"
+    },
+    "status": "lead",
+    "_user": [
+      {
+        "_id": "HgshHhoRvx3hH7oFY",
+        "group": {
+          "_id": "erAK6RD8DCStdS4Fb",
+          "name": "ADMIN"
+        },
+        "name": "Ana",
+        "active": true
+      }
+    ],
+    "code": 1,
+    "_createdAt": "2026-12-18T15:15:26.646Z",
+    "_createdBy": {
+      "_id": "HgshHhoRvx3hH7oFY",
+      "name": "Ana",
+      "group": {
+        "_id": "erAK6RD8DCStdS4Fb",
+        "name": "ADMIN"
+      }
+    },
+    "_updatedAt": "2026-12-18T15:15:26.668Z",
+    "_updatedBy": {
+      "_id": "HgshHhoRvx3hH7oFY",
+      "name": "Ana",
+      "group": {
+        "_id": "erAK6RD8DCStdS4Fb",
+        "name": "ADMIN"
+      },
+      "ts": "2026-12-18T15:15:26.668Z"
+    },
+    "phone": [
+      {
+        "countryCode": 55,
+        "phoneNumber": "5199990000"
+      }
+    ]
+  },
+  "eventId": "32ac89d6-b662-438f-bda9-44c5f0f97076",
+  "occurredAt": "2026-12-18T15:15:26.678Z",
+  "tenant": "konecty",
+  "actor": {
+    "_id": "HgshHhoRvx3hH7oFY",
+    "name": "Ana",
+    "kind": "user",
+    "via": "session"
+  },
+  "schemaVersion": 1
+}

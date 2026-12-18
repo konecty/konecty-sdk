@@ -2,6 +2,9 @@
  * Paridade com o SDK Python: `tests/test_events.py` (konecty-sdk-python) lê as mesmas mensagens e
  * espera os mesmos eventos, campo a campo.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { parseKonectyEvent } from '../../sdk/events';
 
 const COM_ENVELOPE = {
@@ -66,4 +69,24 @@ describe('parseKonectyEvent', () => {
 	it('recusa o que não é evento do Konecty', () => {
 		expect(() => parseKonectyEvent({ data: {} })).toThrow('Not a Konecty event: metaName and operation are required');
 	});
+
+	/**
+	 * Passo 8 do roteiro do Konecty #5991: a mensagem que o passo 1 (`scripts/e2e/5991-envelope.mjs`)
+	 * recebeu da fila, gravada byte a byte. O mesmo arquivo está em `tests/fixtures/` do SDK Python.
+	 */
+	it('lê a mensagem real que o Konecty mandou à fila no roteiro da demo', () => {
+		const corpo = readFileSync(path.join(__dirname, 'fixtures', 'evento-passo-1.json'));
+		const evento = parseKonectyEvent(corpo);
+		expect(evento).toMatchObject({
+			metaName: 'Contact',
+			operation: 'update',
+			eventId: '32ac89d6-b662-438f-bda9-44c5f0f97076',
+			occurredAt: '2026-12-18T15:15:26.678Z',
+			tenant: 'konecty',
+			schemaVersion: 1,
+			actor: { kind: 'user', _id: 'HgshHhoRvx3hH7oFY', name: 'Ana', via: 'session', impersonatedBy: null },
+		});
+		expect(evento.data).toEqual({ _id: '8q4DKyAHtHqJsarD7', phone: [{ countryCode: 55, phoneNumber: '5199990000' }] });
+	});
 });
+
