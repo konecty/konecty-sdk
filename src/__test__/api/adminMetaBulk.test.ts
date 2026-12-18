@@ -14,6 +14,18 @@ import { server } from '../../__test__/setup-test';
 const ENDPOINT = 'http://localhost:3000';
 const ITEM = { _id: 'Product', type: 'document', name: 'Product' };
 
+const MODULE = {
+	name: 'modulo-demo',
+	version: '1.0.0',
+	migrations: [
+		{
+			id: '0001-indice-por-nivel',
+			up: [{ op: 'createIndex' as const, document: 'DemoItem', keys: { level: 1 as const } }],
+			down: [{ op: 'dropIndex' as const, document: 'DemoItem', name: 'level_1' }],
+		},
+	],
+};
+
 const client = () => new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
 
 describe('Konecty Admin Meta Bulk', () => {
@@ -50,7 +62,10 @@ describe('Konecty Admin Meta Bulk', () => {
 			server.use(
 				rest.post(`${ENDPOINT}/api/document`, async (req, res, ctx) => {
 					receivedBody = await req.json();
-					return res.once(ctx.status(200), ctx.json({ applied: 0, created: 0, updated: 0, deleted: 0, warnings: [], preservedHooks: {}, plan }));
+					return res.once(
+						ctx.status(200),
+						ctx.json({ applied: 0, created: 0, updated: 0, deleted: 0, warnings: [], preservedHooks: {}, plan }),
+					);
 				}),
 			);
 
@@ -71,11 +86,18 @@ describe('Konecty Admin Meta Bulk', () => {
 			server.use(
 				rest.post(`${ENDPOINT}/api/document`, async (req, res, ctx) => {
 					receivedBody = await req.json();
-					return res.once(ctx.status(200), ctx.json({ applied: 1, created: 0, updated: 1, deleted: 0, warnings: [], preservedHooks: {} }));
+					return res.once(
+						ctx.status(200),
+						ctx.json({ applied: 1, created: 0, updated: 1, deleted: 0, warnings: [], preservedHooks: {} }),
+					);
 				}),
 			);
 
-			const result = await client().applyMetaBulk([ITEM], { deleteRemoved: false, hookMode: 'replace', namespacePatch: patch });
+			const result = await client().applyMetaBulk([ITEM], {
+				deleteRemoved: false,
+				hookMode: 'replace',
+				namespacePatch: patch,
+			});
 
 			expect(receivedBody).to.deep.equal({ items: [ITEM], deleteRemoved: false, hookMode: 'replace', namespacePatch: patch });
 			expect(result.success).to.equal(true);
@@ -97,7 +119,11 @@ describe('Konecty Admin Meta Bulk', () => {
 
 		// Python: tests/test_meta_bulk.py::test_400_error_string_becomes_list
 		it("CASE 400-error: {error: '...'} becomes [{message}]", async () => {
-			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(400), ctx.json({ error: 'dryRun must be a boolean' }))));
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
+					res.once(ctx.status(400), ctx.json({ error: 'dryRun must be a boolean' })),
+				),
+			);
 
 			const result = await client().applyMetaBulk([ITEM]);
 
@@ -106,7 +132,9 @@ describe('Konecty Admin Meta Bulk', () => {
 
 		// Python: tests/test_meta_bulk.py::test_403_plain_text
 		it('CASE 403-text: plain-text Forbidden, with surrounding whitespace, becomes [{message}]', async () => {
-			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(403), ctx.text('  Forbidden\n'))));
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(403), ctx.text('  Forbidden\n'))),
+			);
 
 			const result = await client().applyMetaBulk([ITEM]);
 
@@ -119,7 +147,12 @@ describe('Konecty Admin Meta Bulk', () => {
 				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
 					res.once(
 						ctx.status(413),
-						ctx.json({ statusCode: 413, code: 'FST_ERR_CTP_BODY_TOO_LARGE', error: 'Payload Too Large', message: 'Request body is too large' }),
+						ctx.json({
+							statusCode: 413,
+							code: 'FST_ERR_CTP_BODY_TOO_LARGE',
+							error: 'Payload Too Large',
+							message: 'Request body is too large',
+						}),
 					),
 				),
 			);
@@ -135,7 +168,11 @@ describe('Konecty Admin Meta Bulk', () => {
 
 		// Python: tests/test_meta_bulk.py::test_500_plain_text_is_a_konecty_api_error
 		it('CASE 500-text: plain-text 5xx becomes [{message}]', async () => {
-			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(500), ctx.text('Internal server error'))));
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
+					res.once(ctx.status(500), ctx.text('Internal server error')),
+				),
+			);
 
 			const result = await client().applyMetaBulk([ITEM]);
 
@@ -150,12 +187,122 @@ describe('Konecty Admin Meta Bulk', () => {
 
 			expect(result).to.deep.equal({ success: false, status: 502, errors: [{ message: '502' }] });
 		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE module-body: module goes in the body when given', async () => {
+			let receivedBody: unknown = null;
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(
+						ctx.status(200),
+						ctx.json({ applied: 0, created: 0, updated: 0, deleted: 0, warnings: [], preservedHooks: {} }),
+					);
+				}),
+			);
+
+			await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(receivedBody).to.deep.equal({ items: [ITEM], module: MODULE });
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE module-absent: module is left out when not given', async () => {
+			let receivedBody: Record<string, unknown> = {};
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(
+						ctx.status(200),
+						ctx.json({ applied: 0, created: 0, updated: 0, deleted: 0, warnings: [], preservedHooks: {} }),
+					);
+				}),
+			);
+
+			await client().applyMetaBulk([ITEM]);
+			expect(receivedBody).to.not.have.property('module');
+
+			await client().applyMetaBulk([ITEM], { module: undefined });
+			expect(receivedBody).to.not.have.property('module');
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE module-result: module result (real and dry-run) comes back untouched', async () => {
+			const real = {
+				name: 'modulo-demo',
+				version: '1.0.0',
+				previousVersion: null,
+				migrations: [{ id: '0001-indice-por-nivel', direction: 'up' }],
+			};
+			const dry = { name: 'modulo-demo', version: '1.0.0', pending: ['0001-indice-por-nivel'], undo: [] };
+			const base = { applied: 1, created: 1, updated: 0, deleted: 0, warnings: [], preservedHooks: {} };
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
+					res.once(ctx.status(200), ctx.json({ ...base, module: real })),
+				),
+			);
+			const first = await client().applyMetaBulk([ITEM], { module: MODULE });
+			expect(first).to.deep.equal({ success: true, data: { ...base, module: real } });
+
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
+					res.once(ctx.status(200), ctx.json({ ...base, module: dry })),
+				),
+			);
+			const second = await client().applyMetaBulk([ITEM], { module: MODULE, dryRun: true });
+			expect(second).to.deep.equal({ success: true, data: { ...base, module: dry } });
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE module-400: invalid module error becomes [{message}]', async () => {
+			const error = 'migração 0002-x: operação `dropCollection` não permitida';
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(400), ctx.json({ error }))));
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(result).to.deep.equal({ success: false, status: 400, errors: [{ message: error }] });
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE module-409: module being applied by another pod becomes [{message}]', async () => {
+			const error = 'modulo-demo está sendo aplicado por pod-a desde 2026-12-17T14:02:00.000Z; tente de novo';
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(409), ctx.json({ error }))));
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(result).to.deep.equal({ success: false, status: 409, errors: [{ message: error }] });
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE module-422: failed migration keeps the error message and status 422', async () => {
+			const body = {
+				applied: 1,
+				created: 0,
+				updated: 1,
+				deleted: 0,
+				warnings: [],
+				preservedHooks: {},
+				error: 'metas aplicadas; migração 0004-codigo-unico falhou: E11000 duplicate key',
+				module: { name: 'modulo-demo', version: '1.0.1', previousVersion: '1.0.1', migrations: [] },
+			};
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(422), ctx.json(body))));
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(result).to.deep.equal({
+				success: false,
+				status: 422,
+				errors: [{ message: 'metas aplicadas; migração 0004-codigo-unico falhou: E11000 duplicate key' }],
+			});
+		});
 	});
 
 	describe('applyMetaBulk without a usable answer', () => {
 		// Python: tests/test_meta_bulk.py::test_401_plain_text
 		it('CASE 401-text: plain-text Unauthorized becomes [{message}]', async () => {
-			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(401), ctx.text('Unauthorized'))));
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(401), ctx.text('Unauthorized'))),
+			);
 
 			const result = await client().applyMetaBulk([ITEM]);
 
@@ -167,6 +314,76 @@ describe('Konecty Admin Meta Bulk', () => {
 			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res) => res.networkError('connection refused')));
 
 			const result = await client().applyMetaBulk([ITEM]);
+
+			expect(result.success).to.equal(false);
+			if (!result.success) {
+				expect(result.status).to.equal(0);
+				expect(result.errors[0].message).to.not.equal('');
+			}
+		});
+	});
+
+	describe('listModules', () => {
+		const records = [
+			{
+				name: 'core',
+				version: '3.1.0',
+				status: 'ok',
+				metas: [],
+				hooks: {},
+				migrations: [
+					{
+						id: '0001-core',
+						hash: null,
+						direction: 'up',
+						appliedAt: '2026-12-17T14:00:00.000Z',
+						appliedBy: { _id: 'sys', name: 'sistema (boot pod-a)' },
+					},
+				],
+				updatedAt: '2026-12-17T14:00:00.000Z',
+			},
+			{
+				name: 'modulo-demo',
+				version: null,
+				status: 'falhou em 0004-codigo-unico',
+				error: 'E11000',
+				metas: ['DemoItem'],
+				hooks: {},
+				migrations: [],
+				updatedAt: '2026-12-17T14:05:00.000Z',
+			},
+		];
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE list-modules-ok: GET /api/modules returns the bare array as data', async () => {
+			let receivedAuthorization: string | null = null;
+			server.use(
+				rest.get(`${ENDPOINT}/api/modules`, (req, res, ctx) => {
+					receivedAuthorization = req.headers.get('Authorization');
+					return res.once(ctx.status(200), ctx.json(records));
+				}),
+			);
+
+			const result = await client().listModules();
+
+			expect(receivedAuthorization).to.equal('fake-admin-auth-id');
+			expect(result).to.deep.equal({ success: true, data: records });
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE list-modules-403: plain-text Forbidden becomes [{message}]', async () => {
+			server.use(rest.get(`${ENDPOINT}/api/modules`, (_req, res, ctx) => res.once(ctx.status(403), ctx.text('Forbidden'))));
+
+			const result = await client().listModules();
+
+			expect(result).to.deep.equal({ success: false, status: 403, errors: [{ message: 'Forbidden' }] });
+		});
+
+		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE
+		it('CASE list-modules-network: no answer at all gives status 0 and a message', async () => {
+			server.use(rest.get(`${ENDPOINT}/api/modules`, (_req, res) => res.networkError('connection refused')));
+
+			const result = await client().listModules();
 
 			expect(result.success).to.equal(false);
 			if (!result.success) {
