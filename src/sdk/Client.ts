@@ -20,6 +20,7 @@ import * as adminServiceAccountsDomain from './domains/adminServiceAccounts';
 import * as authDomain from './domains/auth';
 import * as changeUserDomain from './domains/changeUser';
 import * as commentsDomain from './domains/comments';
+import * as credentialsDomain from './domains/credentials';
 import * as exportDomain from './domains/export';
 import * as fileDownloadDomain from './domains/fileDownload';
 import * as graphDomain from './domains/graph';
@@ -882,6 +883,49 @@ export class KonectyClient {
 	}
 
 	/**
+	 * PUT /rest/data/:document/:id/credential/:field — stores the connector credential of a
+	 * record (`data.credential.set` in `docs/features.json`). Answers only the presence.
+	 */
+	async setCredential(
+		document: string,
+		recordId: string,
+		field: string,
+		input: credentialsDomain.CredentialInput,
+	): Promise<credentialsDomain.SetCredentialResult> {
+		return credentialsDomain.setCredential({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, recordId, field, input);
+	}
+
+	/**
+	 * DELETE /rest/data/:document/:id/credential/:field — removes the connector credential
+	 * (`data.credential.remove` in `docs/features.json`).
+	 */
+	async removeCredential(document: string, recordId: string, field: string): Promise<credentialsDomain.RemoveCredentialResult> {
+		return credentialsDomain.removeCredential({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, recordId, field);
+	}
+
+	/**
+	 * POST /rest/data/:document/:id/credential/:field/request — Konecty calls the provider with
+	 * the record's credential and answers the provider response, redacted
+	 * (`data.credential.request` in `docs/features.json`).
+	 */
+	async requestWithCredential(
+		document: string,
+		recordId: string,
+		field: string,
+		providerRequest: credentialsDomain.CredentialRequest,
+	): Promise<credentialsDomain.RequestWithCredentialResult> {
+		return credentialsDomain.requestWithCredential({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, recordId, field, providerRequest);
+	}
+
+	/**
+	 * POST /rest/credentials/rekey — re-encrypts every credential with the current server key
+	 * (`data.credential.rekey` in `docs/features.json`). Requires an admin.
+	 */
+	async rekeyCredentials(): Promise<credentialsDomain.RekeyCredentialsResult> {
+		return credentialsDomain.rekeyCredentials({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey });
+	}
+
+	/**
 	 * GET /rest/auth/mcp/status — the caller's MCP access level and the agents
 	 * connected through OAuth (self-service, `auth.getMcpStatus` in `docs/features.json`).
 	 */
@@ -1556,6 +1600,21 @@ export type {
 	LoginOptions,
 } from './domains/auth';
 export type { CreatePatBody, CreatePatData, CreatePatResult, ListPatsResult, PatEntry, PatError, RevokePatResult } from './domains/pat';
+export { CREDENTIAL_ERROR_CODES, credentialPath } from './domains/credentials';
+export type {
+	ApiKeyCredentialInput,
+	CredentialErrorCode,
+	CredentialInput,
+	CredentialKind,
+	CredentialPresence,
+	CredentialProviderResponse,
+	CredentialRequest,
+	OAuth2CredentialInput,
+	RekeyCredentialsResult,
+	RemoveCredentialResult,
+	RequestWithCredentialResult,
+	SetCredentialResult,
+} from './domains/credentials';
 export type {
 	AdminError,
 	AdminRevokeResult,

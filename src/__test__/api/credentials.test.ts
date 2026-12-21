@@ -1,0 +1,135 @@
+import { KonectyClient } from '@konecty/sdk/Client';
+import { expect } from 'chai';
+
+import { rest } from 'msw';
+import { server } from '../../__test__/setup-test';
+
+const ENDPOINT = 'http://localhost:3000';
+const SLOT_URL = `${ENDPOINT}/rest/data/DemoConta/conta%201/credential/github`;
+
+type Captured = { url: string; method: string; authorization: string | null; body: unknown };
+
+/** Connector credentials (Konecty ADR-0030, Hub #6111). Same inputs and outputs as tests/test_credentials.py in konecty-sdk-python. */
+describe('Konecty connector credentials', () => {
+	const konecty = () => new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-session-auth-id' });
+
+	const capture = (method: 'put' | 'delete' | 'post', url: string, status: number, response: Record<string, unknown>) => {
+		const captured: Captured = { url: '', method: '', authorization: null, body: undefined };
+		server.use(
+			rest[method](url, async (req, res, ctx) => {
+				captured.url = req.url.toString();
+				captured.method = req.method;
+				captured.authorization = req.headers.get('authorization');
+				const text = await req.text();
+				captured.body = text === '' ? undefined : JSON.parse(text);
+				return res.once(ctx.status(status), ctx.json(response));
+			}),
+		);
+		return captured;
+	};
+
+	// Equivalent Python test: tests/test_credentials.py::test_set_credential_puts_the_input_and_returns_the_presence
+	it('setCredential PUTs the input to the credential route and returns the presence', async () => {
+		const presence = { isSet: true, kind: 'apiKey', updatedAt: '2026-12-21T00:00:00.000Z' };
+		const captured = capture('put', SLOT_URL, 200, { success: true, data: presence });
+
+		const result = await konecty().setCredential('DemoConta', 'conta 1', 'github', {
+			kind: 'apiKey',
+			apiKey: 'fake-api-key-value',
+		});
+
+		expect(captured.url).to.equal('http://localhost:3000/rest/data/DemoConta/conta%201/credential/github');
+		expect(captured.method).to.equal('PUT');
+		expect(captured.authorization).to.equal('fake-session-auth-id');
+		expect(captured.body).to.deep.equal({ kind: 'apiKey', apiKey: 'fake-api-key-value' });
+		expect(result).to.deep.equal({ success: true, data: presence });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_set_credential_sends_the_oauth2_input_as_given
+	it('setCredential sends the oauth2 input as given', async () => {
+		const captured = capture('put', SLOT_URL, 200, {
+			success: true,
+			data: { isSet: true, kind: 'oauth2', updatedAt: '2026-12-21T00:00:00.000Z' },
+		});
+		const input = {
+			kind: 'oauth2' as const,
+			accessToken: 'fake-access',
+			refreshToken: 'fake-refresh',
+			expiresIn: 3600,
+			tokenUrl: 'https://provider.example/oauth/token',
+			clientId: 'fake-client',
+			clientSecret: 'fake-client-secret',
+		};
+
+		await konecty().setCredential('DemoConta', 'conta 1', 'github', input);
+
+		expect(captured.body).to.deep.equal(input);
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_remove_credential_deletes_the_credential_route
+	it('removeCredential DELETEs the credential route', async () => {
+		const captured = capture('delete', SLOT_URL, 200, { success: true });
+
+		const result = await konecty().removeCredential('DemoConta', 'conta 1', 'github');
+
+		expect(captured.url).to.equal('http://localhost:3000/rest/data/DemoConta/conta%201/credential/github');
+		expect(captured.method).to.equal('DELETE');
+		expect(captured.body).to.equal(undefined);
+		expect(result).to.deep.equal({ success: true });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_request_with_credential_posts_the_provider_request
+	it('requestWithCredential POSTs the provider request and returns the redacted answer', async () => {
+		const answer = {
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			body: { login: 'ana', echoed: 'Bearer [redacted]' },
+		};
+		const captured = capture('post', `${SLOT_URL}/request`, 200, { success: true, data: answer });
+
+		const result = await konecty().requestWithCredential('DemoConta', 'conta 1', 'github', {
+			method: 'POST',
+			url: 'https://provider.example/me',
+			headers: { accept: 'application/json' },
+			body: { q: 1 },
+		});
+
+		expect(captured.url).to.equal('http://localhost:3000/rest/data/DemoConta/conta%201/credential/github/request');
+		expect(captured.method).to.equal('POST');
+		expect(captured.body).to.deep.equal({
+			method: 'POST',
+			url: 'https://provider.example/me',
+			headers: { accept: 'application/json' },
+			body: { q: 1 },
+		});
+		expect(result).to.deep.equal({ success: true, data: answer });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_rekey_credentials_posts_an_empty_body
+	it('rekeyCredentials POSTs an empty body to /rest/credentials/rekey', async () => {
+		const captured = capture('post', `${ENDPOINT}/rest/credentials/rekey`, 200, {
+			success: true,
+			data: { rekeyed: 2, keyId: 'k2' },
+		});
+
+		const result = await konecty().rekeyCredentials();
+
+		expect(captured.url).to.equal('http://localhost:3000/rest/credentials/rekey');
+		expect(captured.body).to.deep.equal({});
+		expect(result).to.deep.equal({ success: true, data: { rekeyed: 2, keyId: 'k2' } });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_errors_come_back_with_the_server_code
+	it('returns the server errors with their code (403 credential-oauth-forbidden)', async () => {
+		const errors = [
+			{ message: 'Credentials cannot be written or used with an OAuth token', code: 'credential-oauth-forbidden' },
+		];
+		capture('post', `${SLOT_URL}/request`, 403, { success: false, errors });
+
+		const result = await konecty().requestWithCredential('DemoConta', 'conta 1', 'github', {
+			url: 'https://provider.example/me',
+		});
+
+		expect(result).to.deep.equal({ success: false, errors });
+	});
+});
