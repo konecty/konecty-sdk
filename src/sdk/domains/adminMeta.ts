@@ -33,7 +33,14 @@ export type MetaDocumentSummary = {
 	label?: unknown;
 };
 
-export type MetaHistoryOperation = 'create' | 'update' | 'delete' | 'rollback';
+/**
+ * `baseline` (Konecty #6323): o estado que já estava no tenant quando o apply em massa alterou pela
+ * primeira vez um metadado sem histórico.
+ */
+export type MetaHistoryOperation = 'create' | 'update' | 'delete' | 'rollback' | 'baseline';
+
+/** O módulo cujo apply gravou a versão (Konecty #6323). */
+export type MetaHistoryModule = { name: string; version: string };
 
 export type MetaHistoryEntry = {
 	metaId: string;
@@ -43,8 +50,10 @@ export type MetaHistoryEntry = {
 	operation: MetaHistoryOperation;
 	changedBy: string;
 	changedAt: string;
-	/** Superfície que escreveu: `rest:meta`, `meta_document_upsert`, … */
+	/** Superfície que escreveu: `rest:meta`, `meta_document_upsert`, `rest:document`, `meta_sync_apply`, … */
 	via: string;
+	/** Só nas versões gravadas pelo apply de um módulo. Ausente: mudança do tenant (avulsa, rollback, apply sem módulo). */
+	module?: MetaHistoryModule;
 };
 
 /** Os campos de hook de um metadado `document`/`composite`. */
