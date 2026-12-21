@@ -1,4 +1,4 @@
-import { KonectyClient } from '@konecty/sdk/Client';
+import { CREDENTIAL_ERROR_CODES, KonectyClient } from '@konecty/sdk/Client';
 import { expect } from 'chai';
 
 import { rest } from 'msw';
@@ -117,6 +117,20 @@ describe('Konecty connector credentials', () => {
 		expect(captured.url).to.equal('http://localhost:3000/rest/credentials/rekey');
 		expect(captured.body).to.deep.equal({});
 		expect(result).to.deep.equal({ success: true, data: { rekeyed: 2, keyId: 'k2' } });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_conflict_comes_back_as_credential_conflict
+	it('returns a 409 credential-conflict when the credential changed in another request', async () => {
+		const errors = [{ message: 'Credential was changed by another request; try again', code: 'credential-conflict' }];
+		capture('put', SLOT_URL, 409, { success: false, errors });
+
+		const result = await konecty().setCredential('DemoConta', 'conta 1', 'github', {
+			kind: 'apiKey',
+			apiKey: 'fake-api-key-value',
+		});
+
+		expect(result).to.deep.equal({ success: false, errors });
+		expect(CREDENTIAL_ERROR_CODES).to.include('credential-conflict');
 	});
 
 	// Equivalent Python test: tests/test_credentials.py::test_errors_come_back_with_the_server_code

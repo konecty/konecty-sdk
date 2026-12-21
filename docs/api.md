@@ -338,7 +338,7 @@ for await (const record of stream) { console.log(record); }
 
 ## Credenciais de conectores
 
-O Konecty guarda o segredo que o servidor precisa usar (token OAuth com renovação, chave de API) de um campo do tipo `credential`, cifrado fora do registro (ADR-0030 do `konecty/Konecty`). O registro só mostra a presença `{ isSet, kind, updatedAt }`, e o segredo nunca volta ao chamador. Nenhum destes métodos lança em 4xx/5xx: o chamador ramifica por `result.success`, e o `errors[].code` é um de `CREDENTIAL_ERROR_CODES`. Token OAuth (agente no `/mcp`) recebe `credential-oauth-forbidden`. Usar ou trocar a credencial exige poder editar o registro e o campo.
+O Konecty guarda o segredo que o servidor precisa usar (token OAuth com renovação, chave de API) de um campo do tipo `credential`, cifrado fora do registro (ADR-0030 do `konecty/Konecty`). O registro só mostra a presença `{ isSet, kind, updatedAt }`, e o segredo nunca volta ao chamador. Nenhum destes métodos lança em 4xx/5xx: o chamador ramifica por `result.success`, e o `errors[].code` é um de `CREDENTIAL_ERROR_CODES`. Token OAuth (agente no `/mcp`) recebe `credential-oauth-forbidden`. Conflito com outra requisição (a credencial ou o registro mudou no meio) responde 409 `credential-conflict`: tente de novo. Usar ou trocar a credencial exige poder editar o registro e o campo.
 
 - **setCredential(document, recordId, field, input)** — PUT. `input` é `{ kind: 'apiKey', apiKey }` ou `{ kind: 'oauth2', accessToken, refreshToken?, expiresIn?, expiresAt?, tokenUrl?, clientId?, clientSecret? }`; `refreshToken` exige `tokenUrl` (numa origem de `allowedOrigins`) e `clientId`. Retorna a presença.
 - **removeCredential(document, recordId, field)** — DELETE. Apaga o segredo e limpa o campo.
