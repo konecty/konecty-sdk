@@ -88,5 +88,26 @@ describe('parseKonectyEvent', () => {
 		});
 		expect(evento.data).toEqual({ _id: '8q4DKyAHtHqJsarD7', phone: [{ countryCode: 55, phoneNumber: '5199990000' }] });
 	});
+	/**
+	 * Passo 10 do roteiro do Konecty #6480 (`scripts/e2e/6480-regra-observa-documento.mjs`): a regra
+	 * `events[]` da meta `Brain` de um módulo observa `User` (`document: "User"`), e a criação do Davi
+	 * chega com `metaName` igual ao documento observado. O mesmo arquivo está em `tests/fixtures/` do
+	 * SDK Python (`test_le_o_user_create_da_regra_que_observa_outro_documento`).
+	 */
+	it('lê o create de User que a regra de outro documento mandou à fila', () => {
+		const corpo = readFileSync(path.join(__dirname, 'fixtures', 'evento-6480-user-create.json'));
+		const evento = parseKonectyEvent(corpo);
+		expect(evento).toMatchObject({
+			metaName: 'User',
+			operation: 'create',
+			eventId: '1dee4cde-f031-4f5a-8ee5-b04ef8222ecf',
+			occurredAt: '2026-12-22T17:48:36.918Z',
+			tenant: 'konecty',
+			schemaVersion: 1,
+			actor: { kind: 'user', _id: 'r45oAH46qXE6LGamZ', name: 'Administrador', via: 'session', impersonatedBy: null },
+		});
+		expect(evento.full).toMatchObject({ _id: 'z3KS6ZbHbf9EmpphE', username: 'davi' });
+		expect(evento.full).not.toHaveProperty('services');
+	});
 });
 
