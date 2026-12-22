@@ -1,0 +1,79 @@
+{
+  "action": "update",
+  "ns": "konecty",
+  "documentName": "Contact",
+  "user": {
+    "_id": "w8kR3PqaPbruJa5Xo",
+    "name": "Ana",
+    "active": true,
+    "username": "ana",
+    "group": {
+      "_id": "Cu2JQRyGZCWvHmKQi",
+      "name": "ADMIN"
+    },
+    "emails": [
+      {
+        "address": "ana@demo.konecty.test"
+      }
+    ],
+    "locale": "pt_BR"
+  },
+  "data": [
+    {
+      "_id": "W7mjmG3Ggw8Gr67Cf",
+      "name": {
+        "first": "Paulo",
+        "last": "Lima",
+        "full": "Paulo Lima"
+      },
+      "status": "lead",
+      "_user": [
+        {
+          "_id": "w8kR3PqaPbruJa5Xo",
+          "group": {
+            "_id": "Cu2JQRyGZCWvHmKQi",
+            "name": "ADMIN"
+          },
+          "name": "Ana",
+          "active": true
+        }
+      ],
+      "code": 2,
+      "_createdAt": "2026-12-21T22:46:13.016Z",
+      "_createdBy": {
+        "_id": "w8kR3PqaPbruJa5Xo",
+        "name": "Ana",
+        "group": {
+          "_id": "Cu2JQRyGZCWvHmKQi",
+          "name": "ADMIN"
+        }
+      },
+      "_updatedAt": "2026-12-21T22:46:13.053Z",
+      "_updatedBy": {
+        "_id": "w8kR3PqaPbruJa5Xo",
+        "name": "Ana",
+        "group": {
+          "_id": "Cu2JQRyGZCWvHmKQi",
+          "name": "ADMIN"
+        },
+        "ts": "2026-12-21T22:46:13.053Z"
+      },
+      "phone": [
+        {
+          "countryCode": 55,
+          "phoneNumber": "5199990000"
+        }
+      ]
+    }
+  ],
+  "eventId": "ad537afe-45db-46f0-9064-f3c337d00e2d",
+  "occurredAt": "2026-12-21T22:46:13.064Z",
+  "tenant": "konecty",
+  "actor": {
+    "_id": "w8kR3PqaPbruJa5Xo",
+    "name": "Ana",
+    "kind": "user",
+    "via": "session"
+  },
+  "schemaVersion": 1
+}
