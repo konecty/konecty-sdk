@@ -43,6 +43,7 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | update | PUT | /rest/data/:document |
 | delete | DELETE | /rest/data/:document |
 | getHistory | GET | /rest/data/:document/:dataId/history |
+| undoDreamItem | POST | /rest/dream-report/:activityId/items/:itemId/undo (só o dono do relatório do dream; devolve `{ success, data: { item } }` ou `{ success: false, errors }` com `code`) |
 | login | POST | /rest/auth/login |
 | logout | GET | /rest/auth/logout |
 | info | GET | /rest/auth/info |
