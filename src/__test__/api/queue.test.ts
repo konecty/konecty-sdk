@@ -1,5 +1,4 @@
-import { KonectyClient } from '@konecty/sdk/Client';
-import { NextOnQueueOptions, QUEUE_NO_ELIGIBLE_USER } from '@konecty/sdk/domains/queue';
+import { KonectyClient, NextOnQueueOptions, QUEUE_NO_ELIGIBLE_USER } from '@konecty/sdk/Client';
 import { expect } from 'chai';
 import { rest } from 'msw';
 import { server } from '../setup-test';

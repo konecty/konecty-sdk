@@ -1572,6 +1572,8 @@ export type {
 	UpdateServiceAccountAccessBody,
 	UpdateServiceAccountAccessResult,
 } from './domains/adminServiceAccounts';
+export { QUEUE_NO_ELIGIBLE_USER } from './domains/queue';
+export type { NextOnQueueOptions, NextOnQueueResponse, QueueStatus } from './domains/queue';
 export { PivotJobError } from './domains/pivotJobs';
 export type {
 	CreatePivotJobParams,
