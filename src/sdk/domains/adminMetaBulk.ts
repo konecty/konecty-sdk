@@ -16,12 +16,31 @@ import logger from '../../lib/logger';
  * inválido), 409 (módulo em aplicação por outro pod, migração já aplicada editada, downgrade sem `down`) e 422
  * (metas aplicadas, migração falhou; o corpo traz o resultado do lote e `module`, e o `error` vira a mensagem).
  *
+ * Índices de busca (`searchIndexes` do meta `document`, task 6481 do Hub): a resposta ganha `searchIndexes` com a ação
+ * por índice, inclusive no `dryRun` (aí é o plano) e com `module`. Sem mongot, o servidor responde 422
+ * `{error: '<Documento> declara índices de busca e este Mongo não tem mongot'}`; o 422 pode trazer `searchIndexes` com
+ * as ações feitas antes da falha, mas o SDK o reduz a `errors`, como já faz com o `module` do 422 de migração.
+ *
  * Paridade: `apply_meta_bulk` no SDK Python, mesma tabela de casos em `tests/test_meta_bulk.py`.
  */
 
 export type AdminMetaBulkClientOptions = {
 	endpoint: string;
 	accessKey?: string;
+};
+
+/** Índice de busca do mongot declarado no meta `document` (`searchIndexes`); `name` casa `^[A-Za-z0-9_-]+$` e é único no documento. */
+export type MetaSearchIndex = {
+	name: string;
+	type: 'search' | 'vectorSearch';
+	definition: Record<string, unknown>;
+};
+
+/** O que o lote fez (ou faria, no `dryRun`) com um índice de busca. */
+export type SearchIndexAction = {
+	document: string;
+	name: string;
+	action: 'created' | 'updated' | 'dropped' | 'unchanged';
 };
 
 export type HookMode = 'preserve' | 'replace';
@@ -109,6 +128,8 @@ export type ApplyMetaBulkData = {
 	plan?: ApplyMetaBulkPlan;
 	/** Só quando o lote levou `module`. */
 	module?: ApplyMetaBulkModuleResult;
+	/** Ações sobre os índices de busca; ausente num servidor anterior à 6481. */
+	searchIndexes?: SearchIndexAction[];
 };
 
 export type MetaBulkError = { message: string; code?: string } & Record<string, unknown>;
