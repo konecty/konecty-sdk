@@ -50,6 +50,13 @@ export type MetaHistoryEntry = {
 /** Os campos de hook de um metadado `document`/`composite`. */
 export type HookFieldName = 'scriptBeforeValidation' | 'validationScript' | 'scriptAfterSave' | 'validationData';
 
+/** O que a escrita fez com um índice de busca do meta `document`. Mesmo formato do `applyMetaBulk`. */
+export type MetaSearchIndexAction = {
+	document: string;
+	name: string;
+	action: 'created' | 'updated' | 'dropped' | 'unchanged';
+};
+
 export type UpsertMetaResult = {
 	matchedCount: number;
 	modifiedCount: number;
@@ -70,17 +77,23 @@ export type UpsertMetaResult = {
 	 * como "este servidor não informa", e não como "nada foi preservado".
 	 */
 	preservedHooks?: HookFieldName[];
+	/** Ações sobre `searchIndexes` do meta `document`. Sem mongot a escrita volta 422 com `errors[0].code === 'search-index'`. */
+	searchIndexes?: MetaSearchIndexAction[];
 };
 
 export type DeleteMetaResult = {
 	deletedCount: number;
 	version: number;
+	/** Índices de busca removidos junto com o meta. */
+	searchIndexes?: MetaSearchIndexAction[];
 };
 
 export type RollbackResult = {
 	version: number;
 	/** A versão cujo conteúdo foi restaurado. O rollback é forward-only: cria versão nova. */
 	restoredFrom: number;
+	/** Ações sobre os índices de busca do snapshot restaurado. */
+	searchIndexes?: MetaSearchIndexAction[];
 };
 
 export type ListHistoryOptions = {

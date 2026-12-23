@@ -22,16 +22,32 @@ export type ModuleMigrationRecord = {
 	down?: MigrationStep;
 };
 
+/** Índice de busca de um módulo, com o estado no mongot. */
+export type ModuleSearchIndex = {
+	document: string;
+	name: string;
+	/** `'search'` ou `'vectorSearch'`. */
+	type: string;
+	/** Estado do mongot (`BUILDING`, `READY`, ...), `DOES_NOT_EXIST` ou `indisponível`. */
+	status: string;
+	queryable: boolean;
+};
+
 export type ModuleRecord = {
 	name: string;
 	version: string | null;
-	/** `'ok'`, `'em andamento em <id>'`, `'interrompido em <id>'` (o pod que aplicava morreu), `'falhou em <id>'` ou `'falhou nas metas'`. */
+	/**
+	 * `'ok'`, `'em andamento em <id>'`, `'interrompido em <id>'` (o pod que aplicava morreu), `'falhou em <id>'`,
+	 * `'falhou nas metas'` ou `'falhou no índice <Doc>.<nome>'`.
+	 */
 	status: string;
 	/** Texto genérico montado do `status`; o detalhe fica só no log do servidor. */
 	error?: string;
 	metas: string[];
 	hooks: Record<string, string[]>;
 	migrations: ModuleMigrationRecord[];
+	/** Ausente num servidor anterior à 6481. */
+	searchIndexes?: ModuleSearchIndex[];
 	updatedAt: string;
 };
 

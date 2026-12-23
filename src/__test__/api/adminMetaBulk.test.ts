@@ -297,6 +297,34 @@ describe('Konecty Admin Meta Bulk', () => {
 			});
 		});
 
+		// Python: tests/test_meta_bulk.py::test_apply_keeps_search_indexes_actions
+		it('CASE search-indexes-apply: the search index actions come back intact', async () => {
+			const routeBody = JSON.parse(
+				'{"applied":1,"created":0,"updated":1,"deleted":0,"warnings":[],"preservedHooks":{},"module":{"name":"a4b-demo","version":"0.3.0","previousVersion":"0.2.0","migrations":[]},"searchIndexes":[{"document":"DemoChunk","name":"demo_vetor","action":"dropped"},{"document":"DemoChunk","name":"demo_palavra","action":"updated"}]}',
+			);
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(200), ctx.json(routeBody))));
+
+			const result = await client().applyMetaBulk([ITEM]);
+
+			expect(result).to.deep.equal({ success: true, data: routeBody });
+			if (result.success) {
+				expect(result.data.searchIndexes).to.deep.equal([
+					{ document: 'DemoChunk', name: 'demo_vetor', action: 'dropped' },
+					{ document: 'DemoChunk', name: 'demo_palavra', action: 'updated' },
+				]);
+			}
+		});
+
+		// Python: tests/test_meta_bulk.py::test_422_without_mongot_keeps_the_message
+		it('CASE search-indexes-422: no mongot gives status 422 and the message', async () => {
+			const error = 'DemoChunk declara índices de busca e este Mongo não tem mongot';
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(422), ctx.json({ error }))));
+
+			const result = await client().applyMetaBulk([ITEM]);
+
+			expect(result).to.deep.equal({ success: false, status: 422, errors: [{ message: error }] });
+		});
+
 		// Python: tests/test_meta_bulk.py::test_422_down_failed
 		it('CASE module-422-down: a failed down says the metadata was not applied', async () => {
 			const error = 'metas não aplicadas; migração 0002-nivel falhou; detalhe no log do servidor';
@@ -408,6 +436,23 @@ describe('Konecty Admin Meta Bulk', () => {
 
 			expect(receivedAuthorization).to.equal('fake-admin-auth-id');
 			expect(result).to.deep.equal({ success: true, data: records });
+		});
+
+		// Python: tests/test_meta_bulk.py::test_list_modules_keeps_search_indexes
+		it('CASE search-indexes-modules: each module keeps its searchIndexes with the mongot status', async () => {
+			const modules = JSON.parse(
+				'[{"name":"a4b-demo","version":"0.3.0","status":"ok","metas":["DemoChunk"],"hooks":{},"migrations":[],"searchIndexes":[{"document":"DemoChunk","name":"demo_palavra","type":"search","status":"READY","queryable":true}]}]',
+			);
+			server.use(rest.get(`${ENDPOINT}/api/modules`, (_req, res, ctx) => res.once(ctx.status(200), ctx.json(modules))));
+
+			const result = await client().listModules();
+
+			expect(result).to.deep.equal({ success: true, data: modules });
+			if (result.success) {
+				expect(result.data[0].searchIndexes).to.deep.equal([
+					{ document: 'DemoChunk', name: 'demo_palavra', type: 'search', status: 'READY', queryable: true },
+				]);
+			}
 		});
 
 		// Python: tests/test_meta_bulk.py (konecty-sdk-python#31), mesmo CASE

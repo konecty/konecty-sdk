@@ -201,6 +201,39 @@ describe('Konecty Admin Meta', () => {
 			expect(result.success === true && result.data.preservedHooks).to.equal(undefined);
 		});
 
+		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_reports_the_search_index_actions
+		it('Should report the search index actions in data.searchIndexes', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			const searchIndexes = [{ document: 'DemoChunk', name: 'demo_palavra', action: 'created' }];
+
+			server.use(
+				rest.put(`${ENDPOINT}/api/admin/meta/:document/:type`, (req, res, ctx) =>
+					res(ctx.status(200), ctx.json({ success: true, data: { matchedCount: 1, modifiedCount: 1, upsertedCount: 0, versioned: true, version: 5, searchIndexes } })),
+				),
+			);
+
+			const result = await konecty.upsertMeta('DemoChunk', 'document', {});
+
+			expect(result.success === true && result.data.searchIndexes).to.deep.equal(searchIndexes);
+		});
+
+		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_surfaces_the_search_index_code
+		it('Should surface the 422 search-index code', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			const message = 'DemoChunk declara índices de busca e este Mongo não tem mongot';
+
+			server.use(
+				rest.put(`${ENDPOINT}/api/admin/meta/:document/:type`, (req, res, ctx) =>
+					res(ctx.status(422), ctx.json({ success: false, errors: [{ message, code: 'search-index' }] })),
+				),
+			);
+
+			const result = await konecty.upsertMeta('DemoChunk', 'document', {});
+
+			expect(result.success).to.equal(false);
+			expect(result.success === false && result.errors).to.deep.equal([{ message, code: 'search-index' }]);
+		});
+
 		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_surfaces_the_read_only_config_code
 		it('Should surface the 409 read-only-config code from a METADATA_DIR deployment', async () => {
 			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
