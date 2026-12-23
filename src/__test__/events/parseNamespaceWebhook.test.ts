@@ -9,7 +9,7 @@ import { parseNamespaceWebhook } from '../../sdk/events';
 
 const COM_ENVELOPE = {
 	action: 'update',
-	ns: 'foxter',
+	ns: 'demo',
 	documentName: 'Contact',
 	user: { _id: 'u1', name: 'Ana', username: 'ana' },
 	data: [
@@ -18,14 +18,14 @@ const COM_ENVELOPE = {
 	],
 	eventId: '6f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c',
 	occurredAt: '2026-12-21T23:30:00.000Z',
-	tenant: 'foxter',
+	tenant: 'demo',
 	schemaVersion: 1,
 	actor: { _id: 'u1', name: 'Ana', kind: 'user', via: 'oauth' },
 };
 
 const ESPERADO_COM_ENVELOPE = {
 	action: 'update',
-	ns: 'foxter',
+	ns: 'demo',
 	documentName: 'Contact',
 	user: { _id: 'u1', name: 'Ana', username: 'ana' },
 	data: [
@@ -34,7 +34,7 @@ const ESPERADO_COM_ENVELOPE = {
 	],
 	eventId: '6f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c',
 	occurredAt: '2026-12-21T23:30:00.000Z',
-	tenant: 'foxter',
+	tenant: 'demo',
 	schemaVersion: 1,
 	actor: { kind: 'user', _id: 'u1', name: 'Ana', via: 'oauth', impersonatedBy: null },
 };
@@ -54,9 +54,9 @@ describe('parseNamespaceWebhook', () => {
 	});
 
 	it('corpo de antes do envelope volta com os campos novos em null', () => {
-		expect(parseNamespaceWebhook({ action: 'delete', ns: 'foxter', documentName: 'Contact', user: { _id: 'u1' }, data: [{ _id: 'c1' }] })).toEqual({
+		expect(parseNamespaceWebhook({ action: 'delete', ns: 'demo', documentName: 'Contact', user: { _id: 'u1' }, data: [{ _id: 'c1' }] })).toEqual({
 			action: 'delete',
-			ns: 'foxter',
+			ns: 'demo',
 			documentName: 'Contact',
 			user: { _id: 'u1' },
 			data: [{ _id: 'c1' }],
@@ -69,13 +69,13 @@ describe('parseNamespaceWebhook', () => {
 	});
 
 	it('sem data nem user, volta lista vazia e user null', () => {
-		const corpo = parseNamespaceWebhook({ action: 'delete', ns: 'foxter', documentName: 'Contact' });
+		const corpo = parseNamespaceWebhook({ action: 'delete', ns: 'demo', documentName: 'Contact' });
 		expect(corpo.data).toEqual([]);
 		expect(corpo.user).toBeNull();
 	});
 
 	it('recusa o que não é webhook do Namespace', () => {
-		expect(() => parseNamespaceWebhook({ action: 'upsert', ns: 'foxter', documentName: 'Contact' })).toThrow(
+		expect(() => parseNamespaceWebhook({ action: 'upsert', ns: 'demo', documentName: 'Contact' })).toThrow(
 			'Not a Konecty Namespace webhook: action, ns and documentName are required',
 		);
 		expect(() => parseNamespaceWebhook({ metaName: 'Contact', operation: 'update', data: {} })).toThrow(
