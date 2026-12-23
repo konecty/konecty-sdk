@@ -20,8 +20,10 @@ import logger from '../../lib/logger';
  *
  * Índices de busca (`searchIndexes` do meta `document`, task 6481 do Hub): a resposta ganha `searchIndexes` com a ação
  * por índice, inclusive no `dryRun` (aí é o plano) e com `module`. Sem mongot, o servidor responde 422
- * `{error: '<Documento> declara índices de busca e este Mongo não tem mongot'}`; o 422 pode trazer `searchIndexes` com
- * as ações feitas antes da falha, mas o SDK o reduz a `errors`, como já faz com o `module` do 422 de migração.
+ * `{error: '<Documento> declara índices de busca e este Mongo não tem mongot'}`, antes de gravar;
+ * índice que falha depois das metas dá 422 `metas aplicadas; índice <Doc>.<nome> …`, e com `module` as migrações não
+ * rodam. O 422 pode trazer `searchIndexes` com as ações feitas antes da falha, mas o SDK o reduz a `errors`, como já
+ * faz com o `module` do 422 de migração.
  *
  * Paridade: `apply_meta_bulk` no SDK Python, mesma tabela de casos em `tests/test_meta_bulk.py`.
  */
