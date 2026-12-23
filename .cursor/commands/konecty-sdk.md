@@ -46,7 +46,7 @@ Defaults globais: `KonectyClient.defaults.endpoint` e `KonectyClient.defaults.ac
 - **lookup(module, field, search, options?)** → GET /rest/data/:document/lookup/:field. options: filter, start, limit.
 - **getDocuments()** → GET /rest/menu/documents.
 - **getDocument(name)** → GET /rest/menu/documents/:name.
-- **getNextOnQueue(queueId)** → GET /rest/data/Queue/queue/next/:queueId.
+- **getNextOnQueue(queueId, options?)** → GET /rest/data/Queue/queue/next/:queueId. options: active, queueStatus, exclude (ids de User).
 - **getAddressByZipCode(zipCode)** → GET /rest/dne/cep/:cep.
 - **getAccesses(document)**, **getAccess(document, accessName)**, **updateAccess(document, accessName, payload)** → GET/PUT /rest/access/:document.
 - **findStream(module, options, includeTotal?)** → GET /rest/stream/:document/findStream. Retorna `Promise<{ stream: AsyncGenerator<T>, total?: number }>`. Resposta NDJSON; iterar com `for await (const record of result.stream)`.
@@ -183,7 +183,7 @@ Configurar: KonectyClientOptions.fileManager.providerUrl (senão usa endpoint). 
 ## 8. CEP e fila
 
 - **getAddressByZipCode(zipCode)** — GET /rest/dne/cep/:cep. Exemplo: `src/__test__/api/dne.test.ts` — `await client.getAddressByZipCode('69902458')`.
-- **getNextOnQueue(queueId)** — próximo usuário da fila; retorno: user, queue, count, order.
+- **getNextOnQueue(queueId, options?)** — próximo usuário da fila; retorno: user, queue, count, order. Com `options` (`active`, `queueStatus`, `exclude`) pula quem não passa; ninguém elegível: `errors[0].code === 'QUEUE_NO_ELIGIBLE_USER'`. Exemplo: `src/__test__/api/queue.test.ts`.
 
 ## 9. O que o SDK não cobre (chamar CRM direto)
 
