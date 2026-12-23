@@ -146,4 +146,31 @@ describe('Konecty connector credentials', () => {
 
 		expect(result).to.deep.equal({ success: false, errors });
 	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_proxy_refusals_come_back_with_their_code
+	it.each([
+		['credential-address-not-allowed', 'Address of mcp.internal is not reachable by credential calls on this server'],
+		['IMPERSONATED_SESSION_FORBIDDEN', 'Impersonated support sessions cannot write or use credentials'],
+	])('returns the 403 %s and lists it as a credential code', async (code, message) => {
+		capture('post', `${SLOT_URL}/request`, 403, { success: false, errors: [{ message, code }] });
+
+		const result = await konecty().requestWithCredential('DemoConta', 'conta 1', 'github', {
+			url: 'https://mcp.internal/mcp',
+		});
+
+		expect(result).to.deep.equal({ success: false, errors: [{ message, code }] });
+		expect(CREDENTIAL_ERROR_CODES).to.include(code);
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_declared_response_headers_come_back
+	it('requestWithCredential returns the response headers the field declares', async () => {
+		const headers = { 'content-type': 'application/json', 'mcp-session-id': 'sessao-1' };
+		capture('post', `${SLOT_URL}/request`, 200, { success: true, data: { status: 200, headers, body: {} } });
+
+		const result = await konecty().requestWithCredential('DemoConta', 'conta 1', 'github', {
+			url: 'https://provider.example/mcp',
+		});
+
+		expect(result).to.deep.equal({ success: true, data: { status: 200, headers, body: {} } });
+	});
 });

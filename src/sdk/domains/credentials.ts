@@ -26,7 +26,7 @@ export type OAuth2CredentialInput = {
 	expiresIn?: number;
 	/** ISO date when `accessToken` expires. */
 	expiresAt?: string;
-	/** Required with `refreshToken`; its origin must be in the field's `allowedOrigins`. */
+	/** Required with `refreshToken`; its origin must be allowed for the record (`allowedOrigins` or `originFields`). */
 	tokenUrl?: string;
 	/** Required with `refreshToken`. */
 	clientId?: string;
@@ -41,14 +41,14 @@ export type CredentialPresence = { isSet: true; kind: CredentialKind; updatedAt:
 
 export type CredentialRequest = {
 	method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
-	/** Absolute URL whose origin is in the field's `allowedOrigins`. */
+	/** Absolute URL whose origin is allowed for the record (`allowedOrigins` or `originFields` of the field). */
 	url: string;
 	/** `authorization`, `cookie` and the field's API key header are dropped by the server. */
 	headers?: Record<string, string>;
 	body?: unknown;
 };
 
-/** The provider's answer: status, `content-type`/`location` headers and the body, with any secret value replaced by `[redacted]`. */
+/** The provider's answer: status, the `content-type`/`location` headers plus the field's `responseHeaders` (lower case) and the body, with any secret value replaced by `[redacted]`. */
 export type CredentialProviderResponse = { status: number; headers: Record<string, string>; body: unknown };
 
 export type SetCredentialResult = { success: true; data: CredentialPresence } | { success: false; errors: CredentialError[] };
@@ -71,8 +71,11 @@ export const CREDENTIAL_ERROR_CODES = [
 	'credential-field-not-found',
 	'credential-invalid',
 	'credential-origin-not-allowed',
+	'credential-address-not-allowed',
 	'credential-refresh-failed',
 	'credential-request-failed',
+	/** Impersonated (support) sessions never write or use a credential. */
+	'IMPERSONATED_SESSION_FORBIDDEN',
 ] as const;
 
 export type CredentialErrorCode = typeof CREDENTIAL_ERROR_CODES[number];
