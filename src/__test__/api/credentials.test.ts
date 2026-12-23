@@ -9,7 +9,7 @@ const SLOT_URL = `${ENDPOINT}/rest/data/DemoConta/conta%201/credential/github`;
 
 type Captured = { url: string; method: string; authorization: string | null; body: unknown };
 
-/** Connector credentials (Konecty ADR-0030, Hub #6111). Same inputs and outputs as tests/test_credentials.py in konecty-sdk-python. */
+/** Connector credentials (Konecty ADR-0031, Hub #6111). Same inputs and outputs as tests/test_credentials.py in konecty-sdk-python. */
 describe('Konecty connector credentials', () => {
 	const konecty = () => new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-session-auth-id' });
 

@@ -2,12 +2,12 @@ import type { SharedError } from './patShared';
 import { request } from './patShared';
 
 /**
- * Connector credentials (Konecty ADR-0030, Hub #6111). The server keeps the secret encrypted
+ * Connector credentials (Konecty ADR-0031, Hub #6111). The server keeps the secret encrypted
  * outside the record; the record only carries the presence `{ isSet, kind, updatedAt }`. The
  * secret is sent once, on `setCredential`, and never comes back: the provider is called through
  * `requestWithCredential`, and the server puts the credential in the request.
  *
- * Mirrors `KonectySdkPython/lib/credentials.py` — keep both in sync (same URLs, same bodies).
+ * Mirrors `KonectySdkPython/lib/services/credentials.py` — keep both in sync (same URLs, same bodies).
  */
 export type CredentialsClientOptions = {
 	endpoint: string;
