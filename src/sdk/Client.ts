@@ -20,6 +20,7 @@ import * as adminServiceAccountsDomain from './domains/adminServiceAccounts';
 import * as authDomain from './domains/auth';
 import * as changeUserDomain from './domains/changeUser';
 import * as commentsDomain from './domains/comments';
+import * as dreamReportDomain from './domains/dreamReport';
 import * as exportDomain from './domains/export';
 import * as fileDownloadDomain from './domains/fileDownload';
 import * as graphDomain from './domains/graph';
@@ -714,6 +715,15 @@ export class KonectyClient {
 		options?: import('./types/pivot').RunPivotJobOptions,
 	): Promise<{ job: import('./types/pivot').PivotJob; result: import('./types/pivot').PivotJobResult<T> }> {
 		return pivotJobsDomain.runPivotJob<T>(this.#pivotJobsOpts(), params, options);
+	}
+
+	/** Desfaz um item do relatório do dream; só o dono do relatório. Ver `domains/dreamReport.ts`. */
+	async undoDreamItem(activityId: string, itemId: string): Promise<dreamReportDomain.UndoDreamItemResult> {
+		return dreamReportDomain.undoDreamItem(
+			{ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey },
+			activityId,
+			itemId,
+		);
 	}
 
 	async getHistory(module: string, _id: string): Promise<KonectyFindResult<History>> {
