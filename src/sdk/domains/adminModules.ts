@@ -25,8 +25,9 @@ export type ModuleMigrationRecord = {
 export type ModuleRecord = {
 	name: string;
 	version: string | null;
-	/** `'ok'`, `'em andamento'` ou `'falhou em <id>'`. */
+	/** `'ok'`, `'em andamento em <id>'`, `'interrompido em <id>'` (o pod que aplicava morreu), `'falhou em <id>'` ou `'falhou nas metas'`. */
 	status: string;
+	/** Texto genérico montado do `status`; o detalhe fica só no log do servidor. */
 	error?: string;
 	metas: string[];
 	hooks: Record<string, string[]>;

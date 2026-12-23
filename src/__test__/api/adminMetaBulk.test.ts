@@ -1,5 +1,6 @@
 import { KonectyClient } from '@konecty/sdk/Client';
 import { TENANT_CHANGED, type TenantChange } from '@konecty/sdk/domains/adminMetaBulk';
+import type { MetaModule } from '@konecty/sdk/Client';
 import { expect } from 'chai';
 
 import { rest } from 'msw';
@@ -283,7 +284,7 @@ describe('Konecty Admin Meta Bulk', () => {
 				deleted: 0,
 				warnings: [],
 				preservedHooks: {},
-				error: 'metas aplicadas; migração 0004-codigo-unico falhou: E11000 duplicate key',
+				error: 'metas aplicadas; migração 0004-codigo-unico falhou; detalhe no log do servidor',
 				module: { name: 'modulo-demo', version: '1.0.1', previousVersion: '1.0.1', migrations: [] },
 			};
 			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(422), ctx.json(body))));
@@ -293,8 +294,47 @@ describe('Konecty Admin Meta Bulk', () => {
 			expect(result).to.deep.equal({
 				success: false,
 				status: 422,
-				errors: [{ message: 'metas aplicadas; migração 0004-codigo-unico falhou: E11000 duplicate key' }],
+				errors: [{ message: 'metas aplicadas; migração 0004-codigo-unico falhou; detalhe no log do servidor' }],
 			});
+		});
+
+		// Python: tests/test_meta_bulk.py::test_422_down_failed
+		it('CASE module-422-down: a failed down says the metadata was not applied', async () => {
+			const error = 'metas não aplicadas; migração 0002-nivel falhou; detalhe no log do servidor';
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
+					res.once(ctx.status(422), ctx.json({ error, module: { name: 'modulo-demo', version: '1.0.0', previousVersion: '1.1.0', migrations: [] } })),
+				),
+			);
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(result).to.deep.equal({ success: false, status: 422, errors: [{ message: error }] });
+		});
+
+		// Python: tests/test_meta_bulk.py::test_403_script_needs_admin
+		it('CASE module-403-script: a script migration with a metaApply token becomes [{message}]', async () => {
+			const error = 'migração 0002-nivel: passo script exige admin';
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(403), ctx.json({ error }))));
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(result).to.deep.equal({ success: false, status: 403, errors: [{ message: error }] });
+		});
+
+		// Python: tests/test_meta_bulk.py::test_migration_op_types_match_the_server
+		it('CASE module-op-types: the operation types accept only what the server accepts', () => {
+			const module: MetaModule = {
+				name: 'modulo-demo',
+				version: '1.0.0',
+				migrations: [
+					{ id: '0001-limpa', up: [{ op: 'updateMany', document: 'DemoItem', filter: {}, unset: ['legado'] }] },
+					// @ts-expect-error o servidor recusa com 400 (`options` é estrito e não tem expireAfterSeconds)
+					{ id: '0002-ttl', up: [{ op: 'createIndex', document: 'DemoItem', keys: { at: 1 }, options: { expireAfterSeconds: 60 } }] },
+				],
+			};
+
+			expect(module.migrations).to.have.length(2);
 		});
 	});
 
@@ -414,7 +454,7 @@ describe('Konecty Admin Meta Bulk', () => {
 				name: 'modulo-demo',
 				version: null,
 				status: 'falhou em 0004-codigo-unico',
-				error: 'E11000',
+				error: 'migração 0004-codigo-unico falhou; detalhe no log do servidor',
 				metas: ['DemoItem'],
 				hooks: {},
 				migrations: [],
