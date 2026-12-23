@@ -21,6 +21,7 @@ import * as authDomain from './domains/auth';
 import * as changeUserDomain from './domains/changeUser';
 import * as commentsDomain from './domains/comments';
 import * as credentialsDomain from './domains/credentials';
+import * as dreamReportDomain from './domains/dreamReport';
 import * as exportDomain from './domains/export';
 import * as fileDownloadDomain from './domains/fileDownload';
 import * as graphDomain from './domains/graph';
@@ -31,6 +32,7 @@ import * as patDomain from './domains/pat';
 import * as pivotDomain from './domains/pivot';
 import * as pivotJobsDomain from './domains/pivotJobs';
 import * as queryDomain from './domains/query';
+import * as queueDomain from './domains/queue';
 import * as streamDomain from './domains/stream';
 import * as subscriptionsDomain from './domains/subscriptions';
 import { KonectyDocument } from './Module';
@@ -143,6 +145,7 @@ export type KonectyNextOnQueueResult = {
 		_createdBy: Array<UnionToIntersection<PickFromPath<User, '_id' | 'group' | 'name'>>>;
 		_updatedBy: Array<UnionToIntersection<PickFromPath<User, '_id' | 'group' | 'name'>>>;
 	};
+	errors?: queueDomain.NextOnQueueResponse['errors'];
 };
 export class KonectyClient {
 	static defaults: KonectyClientOptions = {};
@@ -713,6 +716,15 @@ export class KonectyClient {
 		options?: import('./types/pivot').RunPivotJobOptions,
 	): Promise<{ job: import('./types/pivot').PivotJob; result: import('./types/pivot').PivotJobResult<T> }> {
 		return pivotJobsDomain.runPivotJob<T>(this.#pivotJobsOpts(), params, options);
+	}
+
+	/** Desfaz um item do relatório do dream; só o dono do relatório. Ver `domains/dreamReport.ts`. */
+	async undoDreamItem(activityId: string, itemId: string): Promise<dreamReportDomain.UndoDreamItemResult> {
+		return dreamReportDomain.undoDreamItem(
+			{ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey },
+			activityId,
+			itemId,
+		);
 	}
 
 	async getHistory(module: string, _id: string): Promise<KonectyFindResult<History>> {
@@ -1435,27 +1447,17 @@ export class KonectyClient {
 		}
 	}
 
-	async getNextOnQueue(queueId: string): Promise<KonectyNextOnQueueResult> {
-		try {
-			const result = await fetch(`${this.#options.endpoint}/rest/data/Queue/queue/next/${queueId}`, {
-				method: 'GET',
-				headers: {
-					Authorization: this.#options.accessKey ?? '',
-				},
-			});
-			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
-			}
-
-			const body = await result.json();
-
-			return deserializeDates(body) as KonectyNextOnQueueResult;
-		} catch (err) {
-			logger.error(err);
-			return {
-				success: false,
-			};
+	/**
+	 * Próximo corretor da roleta (GET /rest/data/Queue/queue/next/:queueId). Chamadas simultâneas
+	 * recebem giros distintos. Ninguém passa nos filtros: `success: false` com
+	 * `errors[0].code === 'QUEUE_NO_ELIGIBLE_USER'`.
+	 */
+	async getNextOnQueue(queueId: string, options?: queueDomain.NextOnQueueOptions): Promise<KonectyNextOnQueueResult> {
+		const result = await queueDomain.getNextOnQueue({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, queueId, options);
+		if (result.success !== true) {
+			return { success: false, errors: result.errors };
 		}
+		return deserializeDates(result) as KonectyNextOnQueueResult;
 	}
 
 	async getAddressByZipCode(zipCode: string): Promise<KonectyFindResult<ZipCodeEntry>> {
@@ -1639,6 +1641,8 @@ export type {
 	UpdateServiceAccountAccessBody,
 	UpdateServiceAccountAccessResult,
 } from './domains/adminServiceAccounts';
+export { QUEUE_NO_ELIGIBLE_USER } from './domains/queue';
+export type { NextOnQueueOptions, NextOnQueueResponse, QueueStatus } from './domains/queue';
 export { PivotJobError } from './domains/pivotJobs';
 export type {
 	CreatePivotJobParams,
