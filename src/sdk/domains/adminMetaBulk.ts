@@ -13,8 +13,10 @@ import logger from '../../lib/logger';
  * `{errors: [...]}`, o corpo do Fastify no 413, `{error: '...'}` e texto puro (`Forbidden`).
  *
  * Com `module`, o lote também versiona o módulo e roda migrações. Erros novos, todos `{error}`: 400 (módulo
- * inválido), 409 (módulo em aplicação por outro pod, migração já aplicada editada, downgrade sem `down`) e 422
- * (metas aplicadas, migração falhou; o corpo traz o resultado do lote e `module`, e o `error` vira a mensagem).
+ * inválido), 403 (migração com `script` sem token de admin; nada foi gravado), 409 (módulo em aplicação por outro
+ * pod, migração já aplicada editada, downgrade sem `down`; ou a trava perdida no meio do apply, quando parte pode ter
+ * sido gravada: confira em `listModules`) e 422 (uma migração falhou; o `error` vira a mensagem e diz se as metas
+ * entraram: `metas aplicadas; …` quando falha um `up`, `metas não aplicadas; …` quando falha um `down` da volta).
  *
  * Índices de busca (`searchIndexes` do meta `document`, task 6481 do Hub): a resposta ganha `searchIndexes` com a ação
  * por índice, inclusive no `dryRun` (aí é o plano) e com `module`. Sem mongot, o servidor responde 422
@@ -57,7 +59,6 @@ export type MigrationOp =
 				name?: string;
 				unique?: boolean;
 				sparse?: boolean;
-				expireAfterSeconds?: number;
 				partialFilterExpression?: Record<string, unknown>;
 			};
 	  }
@@ -65,7 +66,10 @@ export type MigrationOp =
 	| { op: 'updateMany'; document: string; filter: Record<string, unknown>; set?: Record<string, unknown>; unset?: string[] }
 	| { op: 'renameField'; document: string; from: string; to: string };
 
-/** Lista de operações, ou um script que roda no servidor como o `scriptAfterSave` (com `Models`, `console` e `moment`). */
+/**
+ * Lista de operações, ou um script que roda no servidor como o `scriptAfterSave` (com `Models`, `console` e `moment`).
+ * O servidor só roda script com token de admin; com `metaApply`, responde 403.
+ */
 export type MigrationStep = MigrationOp[] | { script: string };
 
 export type MetaModuleMigration = {
@@ -76,7 +80,7 @@ export type MetaModuleMigration = {
 };
 
 export type MetaModule = {
-	/** `^[a-z][a-z0-9-]*$`; `core` é reservado. */
+	/** `^[a-z][a-z0-9-]*$`; `core` e `seed` são reservados. */
 	name: string;
 	/** semver `x.y.z`. */
 	version: string;

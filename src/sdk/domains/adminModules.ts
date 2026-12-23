@@ -36,8 +36,12 @@ export type ModuleSearchIndex = {
 export type ModuleRecord = {
 	name: string;
 	version: string | null;
-	/** `'ok'`, `'em andamento'`, `'falhou em <id>'` ou `'falhou no índice <Doc>.<nome>'`. */
+	/**
+	 * `'ok'`, `'em andamento em <id>'`, `'interrompido em <id>'` (o pod que aplicava morreu), `'falhou em <id>'`,
+	 * `'falhou nas metas'` ou `'falhou no índice <Doc>.<nome>'`.
+	 */
 	status: string;
+	/** Texto genérico montado do `status`; o detalhe fica só no log do servidor. */
 	error?: string;
 	metas: string[];
 	hooks: Record<string, string[]>;

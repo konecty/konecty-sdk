@@ -164,5 +164,6 @@ export type MetadataDocument = {
 	parent?: string;
 	relations?: object[]; // TODO: define
 	saveHistory?: boolean;
+	saveTrash?: boolean;
 	sendAlerts?: boolean;
 };

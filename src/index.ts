@@ -10,3 +10,4 @@ export * from '../src/sdk/types';
 export * from '../src/sdk/types/crossModuleQuery';
 export * from '../src/sdk/types/derived';
 export * from '../src/sdk/User';
+export type { DreamItem, UndoDreamItemResult } from '../src/sdk/domains/dreamReport';
