@@ -67,7 +67,12 @@ export type MetaModule = {
 export type ApplyMetaBulkOptions = {
 	/** Módulo versionado do lote: o servidor registra a versão e roda as migrações pendentes (ou as `down`, num downgrade). */
 	module?: MetaModule;
-	/** Remove do banco todo metadado que não está em `items`. O servidor recusa junto com `dryRun` ou `namespacePatch`. */
+	/**
+	 * Sem `module`, remove do banco todo metadado que não está em `items`. Com `module`, remove só o que
+	 * o registro do módulo lista (`listModules`), que não está em `items` e que nenhum outro módulo lista;
+	 * o primeiro apply de um módulo não remove nada (Konecty #6490). O `Namespace` nunca sai. O servidor
+	 * recusa junto com `dryRun` ou `namespacePatch`.
+	 */
 	deleteRemoved?: boolean;
 	/** Devolve `plan` e não grava nada. */
 	dryRun?: boolean;
