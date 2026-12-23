@@ -24,6 +24,7 @@
 		"./types/crossModuleQuery": "./dist/sdk/types/crossModuleQuery.js",
 		"./types/derived": "./dist/sdk/types/derived.js",
 		"./CrossModuleQueryBuilder": "./dist/sdk/CrossModuleQueryBuilder.js",
+		"./events": "./dist/sdk/events.js",
 		"./types/graph": "./dist/sdk/types/graph.js",
 		"./types/pivot": "./dist/sdk/types/pivot.js",
 		"./User": "./dist/sdk/User.js",
@@ -87,6 +88,9 @@
 			],
 			"CrossModuleQueryBuilder": [
 				"./dist/sdk/CrossModuleQueryBuilder.d.ts"
+			],
+			"events": [
+				"./dist/sdk/events.d.ts"
 			],
 			"types/graph": [
 				"./dist/sdk/types/graph.d.ts"
