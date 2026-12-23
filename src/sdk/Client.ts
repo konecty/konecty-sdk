@@ -1594,7 +1594,8 @@ export type {
 } from './domains/adminServiceAccounts';
 export { QUEUE_NO_ELIGIBLE_USER } from './domains/queue';
 export type { NextOnQueueOptions, NextOnQueueResponse, QueueStatus } from './domains/queue';
-export type { ApplyMetaBulkModuleResult, MetaModule, MetaModuleMigration, MigrationOp, MigrationStep } from './domains/adminMetaBulk';
+export { TENANT_CHANGED } from './domains/adminMetaBulk';
+export type { ApplyMetaBulkModuleResult, MetaModule, MetaModuleMigration, MigrationOp, MigrationStep, TenantChange } from './domains/adminMetaBulk';
 export type { ModuleMigrationRecord, ModuleRecord } from './domains/adminModules';
 export { PivotJobError } from './domains/pivotJobs';
 export type {

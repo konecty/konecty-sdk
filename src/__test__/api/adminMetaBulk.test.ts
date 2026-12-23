@@ -1,6 +1,5 @@
-import { KonectyClient } from '@konecty/sdk/Client';
-import { TENANT_CHANGED, type TenantChange } from '@konecty/sdk/domains/adminMetaBulk';
-import type { MetaModule } from '@konecty/sdk/Client';
+import { KonectyClient, TENANT_CHANGED } from '@konecty/sdk/Client';
+import type { MetaModule, TenantChange } from '@konecty/sdk/Client';
 import { expect } from 'chai';
 
 import { rest } from 'msw';
