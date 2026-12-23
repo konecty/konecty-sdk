@@ -18,7 +18,7 @@ export type KonectyEventActor = {
 	/** Por onde a credencial entrou; `null` em `system` ou quando o Konecty não sabe. */
 	via: 'session' | 'oauth' | 'pat' | null;
 	/** O suporte que agiu em nome da pessoa (impersonate). */
-	impersonatedBy: { _id: string; name: string } | null;
+	impersonatedBy: { _id: string | null; name: string | null } | null;
 };
 
 /** As chaves do envelope, comuns ao evento das regras `events[]` e ao webhook do Namespace. */
@@ -48,7 +48,7 @@ function parseActor(value: unknown): KonectyEventActor | null {
 	if (!isObject(value) || typeof value.kind !== 'string') {
 		return null;
 	}
-	const impersonatedBy = isObject(value.impersonatedBy) ? { _id: String(value.impersonatedBy._id), name: String(value.impersonatedBy.name) } : null;
+	const impersonatedBy = isObject(value.impersonatedBy) ? { _id: textOrNull(value.impersonatedBy._id), name: textOrNull(value.impersonatedBy.name) } : null;
 	return {
 		kind: value.kind as KonectyEventActor['kind'],
 		_id: textOrNull(value._id),

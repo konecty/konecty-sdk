@@ -15,7 +15,7 @@ const COM_ENVELOPE = {
 	full: { _id: 'c1', status: 'client', name: { full: 'Paulo Lima' } },
 	eventId: '6f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c',
 	occurredAt: '2026-12-18T14:30:00.000Z',
-	tenant: 'foxter',
+	tenant: 'demo',
 	schemaVersion: 1,
 	actor: { _id: 'u1', name: 'Ana', kind: 'user', via: 'session', impersonatedBy: { _id: 's1', name: 'Suporte' } },
 };
@@ -28,7 +28,7 @@ const ESPERADO_COM_ENVELOPE = {
 	full: { _id: 'c1', status: 'client', name: { full: 'Paulo Lima' } },
 	eventId: '6f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c',
 	occurredAt: '2026-12-18T14:30:00.000Z',
-	tenant: 'foxter',
+	tenant: 'demo',
 	schemaVersion: 1,
 	actor: { kind: 'user', _id: 'u1', name: 'Ana', via: 'session', impersonatedBy: { _id: 's1', name: 'Suporte' } },
 };
@@ -49,6 +49,12 @@ describe('parseKonectyEvent', () => {
 
 	it('lê o ator do sistema, sem _id, nome nem via', () => {
 		expect(parseKonectyEvent({ ...COM_ENVELOPE, actor: { kind: 'system' } }).actor).toEqual({ kind: 'system', _id: null, name: null, via: null, impersonatedBy: null });
+	});
+
+	it('impersonate incompleto mantém o que veio, com null no que falta', () => {
+		const ator = { _id: 'u1', name: 'Ana', kind: 'user', via: 'session' };
+		expect(parseKonectyEvent({ ...COM_ENVELOPE, actor: { ...ator, impersonatedBy: { _id: 's1' } } }).actor?.impersonatedBy).toEqual({ _id: 's1', name: null });
+		expect(parseKonectyEvent({ ...COM_ENVELOPE, actor: { ...ator, impersonatedBy: {} } }).actor?.impersonatedBy).toEqual({ _id: null, name: null });
 	});
 
 	it('mensagem de antes do envelope volta com os campos novos em null', () => {
