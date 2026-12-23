@@ -1,5 +1,5 @@
-import { KonectyClient } from '@konecty/sdk/Client';
-import type { MetaModule } from '@konecty/sdk/Client';
+import { KonectyClient, TENANT_CHANGED } from '@konecty/sdk/Client';
+import type { MetaModule, TenantChange } from '@konecty/sdk/Client';
 import { expect } from 'chai';
 
 import { rest } from 'msw';
@@ -334,6 +334,73 @@ describe('Konecty Admin Meta Bulk', () => {
 			};
 
 			expect(module.migrations).to.have.length(2);
+		});
+	});
+
+	describe('applyMetaBulk and tenant changes (#6324)', () => {
+		const TENANT_MESSAGE =
+			'DemoItem: alterado no tenant desde a última aplicação (modulo-demo@1.1.0) em scriptAfterSave; envie overwrite ["DemoItem"] para sobrescrever';
+		const EMPTY = { applied: 0, created: 0, updated: 0, deleted: 0, warnings: [], preservedHooks: {} };
+
+		// Python: tests/test_meta_bulk.py::test_overwrite_goes_in_the_body_when_given
+		it('CASE overwrite-body: overwrite goes in the body when given', async () => {
+			let receivedBody: unknown = null;
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(ctx.status(200), ctx.json(EMPTY));
+				}),
+			);
+
+			await client().applyMetaBulk([ITEM], { module: MODULE, overwrite: ['DemoItem'] });
+
+			expect(receivedBody).to.deep.equal({ items: [ITEM], module: MODULE, overwrite: ['DemoItem'] });
+		});
+
+		// Python: tests/test_meta_bulk.py::test_overwrite_is_left_out_when_not_given
+		it('CASE overwrite-absent: overwrite is left out when not given', async () => {
+			let receivedBody: Record<string, unknown> = {};
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(ctx.status(200), ctx.json(EMPTY));
+				}),
+			);
+
+			await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(receivedBody).to.not.have.property('overwrite');
+		});
+
+		// Python: tests/test_meta_bulk.py::test_tenant_changed_409_keeps_the_code
+		it('CASE tenant-changed-409: the 409 keeps code TENANT_CHANGED', async () => {
+			server.use(
+				rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) =>
+					res.once(ctx.status(409), ctx.json({ success: false, errors: [{ code: 'TENANT_CHANGED', message: TENANT_MESSAGE }] })),
+				),
+			);
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE });
+
+			expect(result).to.deep.equal({ success: false, status: 409, errors: [{ code: 'TENANT_CHANGED', message: TENANT_MESSAGE }] });
+			if (!result.success) {
+				expect(result.errors[0].code).to.equal(TENANT_CHANGED);
+			}
+		});
+
+		// Python: tests/test_meta_bulk.py::test_dry_run_plan_tenant_changed_comes_back
+		it('CASE tenant-changed-plan: plan.tenantChanged comes back untouched', async () => {
+			const tenantChanged = [{ _id: 'DemoItem', keys: ['scriptAfterSave'], since: 'modulo-demo@1.1.0' }];
+			const plan = { created: [], updated: [{ _id: 'DemoItem', keys: ['scriptAfterSave'] }], unchanged: 0, hooksRemoved: {}, tenantChanged };
+			server.use(rest.post(`${ENDPOINT}/api/document`, (_req, res, ctx) => res.once(ctx.status(200), ctx.json({ ...EMPTY, plan }))));
+
+			const result = await client().applyMetaBulk([ITEM], { module: MODULE, dryRun: true });
+
+			expect(result.success).to.equal(true);
+			if (result.success) {
+				const changes: TenantChange[] | undefined = result.data.plan?.tenantChanged;
+				expect(changes).to.deep.equal(tenantChanged);
+			}
 		});
 	});
 

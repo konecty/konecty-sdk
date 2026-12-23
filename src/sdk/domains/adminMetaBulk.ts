@@ -18,6 +18,11 @@ import logger from '../../lib/logger';
  * sido gravada: confira em `listModules`) e 422 (uma migração falhou; o `error` vira a mensagem e diz se as metas
  * entraram: `metas aplicadas; …` quando falha um `up`, `metas não aplicadas; …` quando falha um `down` da volta).
  *
+ * Também com `module`, o servidor compara cada meta com o que a última aplicação do módulo deixou (VM2, #6324).
+ * O `dryRun` traz `plan.tenantChanged`; o apply real recusa com 409 no corpo `{errors: [{code: 'TENANT_CHANGED',
+ * message}]}` até receber `overwrite` com os `_id` dessas metas. O `code` chega intacto em `errors[0].code`, e é
+ * ele que separa esse 409 dos outros (trava e versão), que chegam como `{error}`, sem `code`.
+ *
  * Paridade: `apply_meta_bulk` no SDK Python, mesma tabela de casos em `tests/test_meta_bulk.py`.
  */
 
@@ -68,6 +73,18 @@ export type MetaModule = {
 	migrations?: MetaModuleMigration[];
 };
 
+/** Código do 409 de meta alterada no tenant desde a última aplicação do módulo; vem em `errors[n].code`. */
+export const TENANT_CHANGED = 'TENANT_CHANGED';
+
+/** Meta que o tenant alterou desde a última aplicação do módulo e que o lote mudaria. */
+export type TenantChange = {
+	_id: string;
+	/** Chaves de topo alteradas no tenant que o lote sobrescreveria, em ordem. */
+	keys: string[];
+	/** A última aplicação do módulo, `<módulo>@<versão>`. */
+	since: string;
+};
+
 export type ApplyMetaBulkOptions = {
 	/** Módulo versionado do lote: o servidor registra a versão e roda as migrações pendentes (ou as `down`, num downgrade). */
 	module?: MetaModule;
@@ -79,6 +96,8 @@ export type ApplyMetaBulkOptions = {
 	hookMode?: HookMode;
 	/** Chaves de topo gravadas no `Namespace` na mesma transação, por exemplo a versão aplicada. */
 	namespacePatch?: Record<string, unknown>;
+	/** Com `module`: `_id` das metas alteradas no tenant que o lote pode sobrescrever (ver `plan.tenantChanged`). */
+	overwrite?: string[];
 };
 
 export type ApplyMetaBulkPlan = {
@@ -93,6 +112,8 @@ export type ApplyMetaBulkPlan = {
 	 * que ele sabe se a escrita do Namespace é necessária.
 	 */
 	namespace?: { keys: string[] };
+	/** Só quando o lote leva `module`: as metas alteradas no tenant desde a última aplicação, por `_id`. `[]` quando nenhuma. */
+	tenantChanged?: TenantChange[];
 };
 
 export type ApplyMetaBulkModuleResult =
@@ -169,6 +190,7 @@ export async function applyMetaBulk(
 		...(options.hookMode != null && { hookMode: options.hookMode }),
 		...(options.namespacePatch != null && { namespacePatch: options.namespacePatch }),
 		...(options.module != null && { module: options.module }),
+		...(options.overwrite != null && { overwrite: options.overwrite }),
 	};
 
 	try {
