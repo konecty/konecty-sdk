@@ -129,7 +129,7 @@ const PATH_SAFE_ESCAPES = /%(3A|24|26|2C|3B|3D|40)/g;
 // que o Python faz. Medido: era a única divergência restante entre os dois após alinhar os demais.
 const PATH_SAFE_CHARS: Record<string, string> = { '3A': ':', '24': '$', '26': '&', '2C': ',', '3B': ';', '3D': '=', '40': '@' };
 
-const segment = (value: string): string => encodeURIComponent(value).replace(PATH_SAFE_ESCAPES, (_match, hex: string) => PATH_SAFE_CHARS[hex]);
+export const pathSegment = (value: string): string => encodeURIComponent(value).replace(PATH_SAFE_ESCAPES, (_match, hex: string) => PATH_SAFE_CHARS[hex]);
 
 /** GET /api/admin/meta — os documentos de metadado do namespace. */
 export async function listMetaDocuments(opts: AdminMetaClientOptions): Promise<ListMetaDocumentsResult> {
@@ -140,7 +140,7 @@ export async function listMetaDocuments(opts: AdminMetaClientOptions): Promise<L
 /** GET /api/admin/meta/:document — o metadado de um documento. `404` quando não existe. */
 export async function readMeta(opts: AdminMetaClientOptions, document: string): Promise<ReadMetaResult> {
 	const { url, headers } = base(opts);
-	return request<ReadMetaResult>(`${url}/api/admin/meta/${segment(document)}`, { method: 'GET', headers });
+	return request<ReadMetaResult>(`${url}/api/admin/meta/${pathSegment(document)}`, { method: 'GET', headers });
 }
 
 /**
@@ -158,7 +158,7 @@ export async function readMeta(opts: AdminMetaClientOptions, document: string): 
  */
 export async function upsertMeta(opts: AdminMetaClientOptions, document: string, type: string, body: Record<string, unknown>): Promise<UpsertMetaCallResult> {
 	const { url } = base(opts);
-	return request<UpsertMetaCallResult>(`${url}/api/admin/meta/${segment(document)}/${segment(type)}`, {
+	return request<UpsertMetaCallResult>(`${url}/api/admin/meta/${pathSegment(document)}/${pathSegment(type)}`, {
 		method: 'PUT',
 		headers: jsonHeaders(opts),
 		body: JSON.stringify(body),
@@ -168,7 +168,7 @@ export async function upsertMeta(opts: AdminMetaClientOptions, document: string,
 /** DELETE /api/admin/meta/:document/:type — remove e versiona a remoção. O Namespace não é deletável. */
 export async function deleteMeta(opts: AdminMetaClientOptions, document: string, type: string): Promise<DeleteMetaCallResult> {
 	const { url, headers } = base(opts);
-	return request<DeleteMetaCallResult>(`${url}/api/admin/meta/${segment(document)}/${segment(type)}`, { method: 'DELETE', headers });
+	return request<DeleteMetaCallResult>(`${url}/api/admin/meta/${pathSegment(document)}/${pathSegment(type)}`, { method: 'DELETE', headers });
 }
 
 /** GET /api/admin/meta/:metaId/history — versões, mais recentes primeiro. Meta sem histórico devolve lista vazia. */
@@ -183,7 +183,7 @@ export async function listMetaHistory(opts: AdminMetaClientOptions, metaId: stri
 	}
 	const suffix = query.toString().length > 0 ? `?${query.toString()}` : '';
 
-	return request<ListMetaHistoryResult>(`${url}/api/admin/meta/${segment(metaId)}/history${suffix}`, { method: 'GET', headers });
+	return request<ListMetaHistoryResult>(`${url}/api/admin/meta/${pathSegment(metaId)}/history${suffix}`, { method: 'GET', headers });
 }
 
 /**
@@ -193,7 +193,7 @@ export async function listMetaHistory(opts: AdminMetaClientOptions, metaId: stri
  */
 export async function rollbackMeta(opts: AdminMetaClientOptions, metaId: string, version: number): Promise<RollbackMetaResult> {
 	const { url } = base(opts);
-	return request<RollbackMetaResult>(`${url}/api/admin/meta/${segment(metaId)}/rollback`, {
+	return request<RollbackMetaResult>(`${url}/api/admin/meta/${pathSegment(metaId)}/rollback`, {
 		method: 'POST',
 		headers: jsonHeaders(opts),
 		body: JSON.stringify({ version }),

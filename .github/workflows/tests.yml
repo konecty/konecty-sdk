@@ -1,0 +1,43 @@
+name: Tests
+
+# Roda em todo PR, para qualquer base. O Revisor do konecty/Konecty só faz o merge
+# de um PR daqui, citado em `## PRs ligados`, quando estes checks estão verdes.
+on:
+    pull_request:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    verificar:
+        name: ${{ matrix.nome }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - nome: Testes
+                      comando: yarn test
+                    - nome: Build
+                      comando: yarn build
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+                  cache: yarn
+            - name: Install dependencies
+              run: yarn install --frozen-lockfile
+              env:
+                  HUSKY: 0
+            - name: ${{ matrix.nome }}
+              run: ${{ matrix.comando }}

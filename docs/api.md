@@ -43,6 +43,7 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | update | PUT | /rest/data/:document |
 | delete | DELETE | /rest/data/:document |
 | getHistory | GET | /rest/data/:document/:dataId/history |
+| undoDreamItem | POST | /rest/dream-report/:activityId/items/:itemId/undo (só o dono do relatório do dream; devolve `{ success, data: { item } }` ou `{ success: false, errors }` com `code`) |
 | login | POST | /rest/auth/login |
 | logout | GET | /rest/auth/logout |
 | info | GET | /rest/auth/info |
@@ -54,7 +55,7 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | lookup | GET | /rest/data/:document/lookup/:field |
 | getDocuments | GET | /rest/menu/documents |
 | getDocument | GET | /rest/menu/documents/:name |
-| getNextOnQueue | GET | /rest/data/Queue/queue/next/:queueId |
+| getNextOnQueue | GET | /rest/data/Queue/queue/next/:queueId?active=&queueStatus=&exclude= (ver "Próximo da roleta" abaixo) |
 | getAddressByZipCode | GET | /rest/dne/cep/:cep |
 | getAccesses | GET | /rest/access/:document |
 | getAccess | — | Derivado de getAccesses (filtra por nome do acesso). |
@@ -103,6 +104,21 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | createServiceAccountPat | POST | /api/admin/service-accounts/:id/pats |
 
 Parâmetros: find usa query string com filter, sort, limit, start, fields (serializados em JSON) e, opcionalmente, getTotal=false (ver "Busca sem contagem total" abaixo). findStream usa os mesmos parâmetros de find mais includeTotal (opcional); a resposta é NDJSON (uma linha JSON por registro); quando includeTotal é true, o total vem no header X-Total-Count. streamCount usa filter e opcionalmente displayName, displayType, sort, withDetailFields; retorna JSON com success e total. create envia o documento no body em JSON. update envia body com ids e data. delete envia body com ids. lookup usa query com search e opções de filtro/paginação. login envia user, password (hash MD5 e SHA256), geolocation e outros campos em application/x-www-form-urlencoded.
+
+### Próximo da roleta
+
+`getNextOnQueue(queueId, options?)` devolve o próximo corretor da roleta; o `_id` do User está em `result.user.user._id`. `options` é opcional e pula quem não passa, sem tirar a vez de ninguém:
+
+- `active`: o `active` do corretor na roleta (QueueUser), não o do User;
+- `queueStatus`: lista de `Available`, `Busy` e `Paused`;
+- `exclude`: até 200 `_id` de **User**.
+
+Lista vazia equivale a não filtrar. O método não lança: em falha devolve `{ success: false, errors }`, com o `code` do servidor. Quando ninguém passa nos filtros, `errors[0].code` é `QUEUE_NO_ELIGIBLE_USER`; os filtros exigem um Konecty que os conheça (um servidor anterior os ignora).
+
+```ts
+const next = await client.getNextOnQueue(queueId, { active: true, queueStatus: ['Available'], exclude: [userId] });
+if (!next.success && next.errors?.[0].code === 'QUEUE_NO_ELIGIBLE_USER') { /* fallback */ }
+```
 
 ## KonectyModule
 
