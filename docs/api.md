@@ -368,6 +368,13 @@ Nenhum destes métodos lança em 4xx/5xx: o corpo de resposta do CRM já é um `
 - **updateServiceAccountAccess(id, accessMap)** — PUT /api/admin/service-accounts/:id/access. Substitui o `access` inteiro — um documento removido do novo `accessMap` deixa de ter acesso, não fica obsoleto.
 - **createServiceAccountPat(id, name, expiresAt?)** — POST /api/admin/service-accounts/:id/pats. Cunha um PAT para uma service account em nome do admin; o CRM recusa se `id` não for uma service account (admin nunca cunha PAT para um usuário humano). Retorna `{ success: true, data: { _id, token } }` (show-once).
 
+## Eventos das regras `events[]` (fila e webhook)
+
+`parseKonectyEvent(raw)`, de `@konecty/sdk/events`, lê a mensagem que o Konecty manda à fila ou ao webhook (texto JSON,
+`Buffer`/`Uint8Array` ou objeto) e devolve um `KonectyEvent`. Não faz requisição. `eventId` é o mesmo em todas as regras
+que a mesma mudança dispara e no reenvio: use-o para descartar repetidos. Mensagem anterior ao envelope traz `eventId`,
+`occurredAt`, `tenant`, `actor` e `schemaVersion` em `null`. O que não é evento lança `Not a Konecty event: …`.
+
 ## FilesManager
 
 A classe FilesManager realiza upload e exclusão de arquivos. O reordenamento (reorder) é feito em memória no SDK; para persistir a nova ordem é necessário enviar os dados do registro ao CRM (update). Detalhes de uso em [FilesManager.md](FilesManager.md).
