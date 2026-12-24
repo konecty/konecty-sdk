@@ -53,6 +53,8 @@ export type GoogleSessionExtraData = {
 export type GoogleSession = {
 	authId: string;
 	user: GoogleSessionUser;
+	/** `true` com `Namespace.authCookieHttpOnly`: o servidor já gravou o cookie com `HttpOnly`, e nada no navegador deve gravar outro. */
+	authCookieHttpOnly?: boolean;
 };
 
 export type GoogleSessionResponse = {
@@ -60,6 +62,7 @@ export type GoogleSessionResponse = {
 	logged?: boolean;
 	authId?: string;
 	user?: GoogleSessionUser;
+	authCookieHttpOnly?: boolean;
 	errors?: Array<{ message: string; code: GoogleSessionErrorCode | string }>;
 };
 
@@ -70,6 +73,10 @@ export type LoginOptions = {
 	webauthnEnabled: boolean;
 	webauthnRequired: boolean;
 	googleEnabled: boolean;
+	/** Sufixo de `_authTokenId` e `_authTokenNs` nesta instalação; vazio sem `Namespace.authCookieSuffix`. */
+	authCookieSuffix?: string;
+	/** O servidor grava o cookie de sessão com `HttpOnly`. Ausente em servidor que não conhece a opção. */
+	authCookieHttpOnly?: boolean;
 };
 
 /**
@@ -101,7 +108,12 @@ export class KonectyGoogleSessionError extends Error {
 	}
 }
 
-const GOOGLE_SESSION_ERROR_CODES: readonly GoogleSessionErrorCode[] = ['invalid_code', 'expired_code', 'user_not_found', 'user_inactive'];
+const GOOGLE_SESSION_ERROR_CODES: readonly GoogleSessionErrorCode[] = [
+	'invalid_code',
+	'expired_code',
+	'user_not_found',
+	'user_inactive',
+];
 
 function toGoogleSessionErrorCode(body: GoogleSessionResponse | null): GoogleSessionErrorCode | 'failed' {
 	const code = body?.errors?.find(error => GOOGLE_SESSION_ERROR_CODES.includes(error?.code as GoogleSessionErrorCode))?.code;
@@ -142,7 +154,7 @@ export async function exchangeGoogleCode(
 		throw new KonectyGoogleSessionError(toGoogleSessionErrorCode(body), message);
 	}
 
-	return { authId: body.authId, user: body.user };
+	return { authId: body.authId, user: body.user, ...(body.authCookieHttpOnly === true && { authCookieHttpOnly: true }) };
 }
 
 /**
