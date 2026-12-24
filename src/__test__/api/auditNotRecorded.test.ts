@@ -1,4 +1,4 @@
-import { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError, KonectyClient } from '@konecty/sdk/Client';
+import { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError, KonectyClient, konectyErrorFromErrors } from '@konecty/sdk/Client';
 import { FilesManager } from '@konecty/sdk/FilesManager';
 import { expect } from 'chai';
 import NodeFormData from 'form-data';
@@ -15,7 +15,11 @@ describe('auditoria não gravada (Hub #6105)', () => {
 	const client = new KonectyClient({ endpoint: URL, accessKey: 'fake-key' });
 	const ids = [{ _id: 'p1', _updatedAt: new Date(0) }];
 	const answer = (method: 'post' | 'put' | 'delete', path: string, status = 503, body: object | string = BODY) =>
-		server.use(rest[method](`${URL}${path}`, (_req, res, ctx) => res(ctx.status(status), typeof body === 'string' ? ctx.text(body) : ctx.json(body))));
+		server.use(
+			rest[method](`${URL}${path}`, (_req, res, ctx) =>
+				res(ctx.status(status), typeof body === 'string' ? ctx.text(body) : ctx.json(body)),
+			),
+		);
 
 	const writes: Array<[string, 'post' | 'put' | 'delete', () => Promise<unknown>]> = [
 		['create', 'post', () => client.create('Product', { name: 'a' })],
@@ -30,6 +34,7 @@ describe('auditoria não gravada (Hub #6105)', () => {
 	const throwing: Array<[string, 'post' | 'delete', string, () => Promise<unknown>]> = [
 		['createComment', 'post', '/rest/comment/Product/p1', () => client.createComment('Product', 'p1', { text: 'oi' } as never)],
 		['changeUserAdd', 'post', '/rest/changeUser/Product/add', () => client.changeUserAdd('Product', [] as never, [] as never)],
+		['createSavedQuery', 'post', '/rest/query/saved', () => client.createSavedQuery({ name: 'q', query: {} })],
 		['subscribe', 'post', '/rest/subscriptions/Product/p1', () => client.subscribe('Product', 'p1')],
 	];
 	it.each(throwing)('%s lança o erro próprio', async (_name, method, path, run) => {
@@ -46,7 +51,12 @@ describe('auditoria não gravada (Hub #6105)', () => {
 		['503', 503],
 		['200, na volta do servidor de arquivos', 200],
 	])('envio e exclusão de arquivo devolvem o código com HTTP %s', async (_name, status) => {
-		const files = new FilesManager({ endpoint: URL, accessKey: 'fake-key' }, { metaObject: 'Product', recordId: 'p1', fieldName: 'pictures', files: [] } as never);
+		const files = new FilesManager({ endpoint: URL, accessKey: 'fake-key' }, {
+			metaObject: 'Product',
+			recordId: 'p1',
+			fieldName: 'pictures',
+			files: [],
+		} as never);
 		answer('post', '/rest/file/upload/ns/access/Product/p1/pictures', status);
 		answer('delete', '/rest/file/delete/ns/access/Product/p1/pictures/a.txt', status);
 		const form = new NodeFormData();
@@ -56,12 +66,36 @@ describe('auditoria não gravada (Hub #6105)', () => {
 		expect(await files.deleteFile('a.txt')).to.deep.equal(refused);
 	});
 
-	it('503 sem o código segue com o status, como antes', async () => {
-		answer('post', '/rest/data/Product', 503, 'Service Unavailable');
-		expect((await client.create('Product', {})).errors).to.deep.equal([{ message: '503 - Service Unavailable' }]);
+	it.each([
+		...writes,
+		['updateAccess', 'put', () => client.updateAccess('Product', 'Default', {} as never)] as typeof writes[number],
+	])('%s: qualquer outra falha HTTP segue em texto, com o status', async (name, method, run) => {
+		const path = name === 'updateAccess' ? '/rest/access/Product/Default' : '/rest/data/Product';
+		answer(method, path, 503, 'x');
+		expect(await run()).to.deep.equal({ success: false, errors: ['503 - Service Unavailable'] });
+		answer(method, path, 403, { success: false, errors: [{ message: 'no', code: 'FORBIDDEN' }] });
+		expect(await run()).to.deep.equal({ success: false, errors: ['403 - Forbidden'] });
+	});
+
+	it('updateAccess devolve o código', async () => {
+		answer('put', '/rest/access/Product/Default');
+		expect(await client.updateAccess('Product', 'Default', {} as never)).to.deep.equal({
+			success: false,
+			errors: [{ message: MESSAGE, code: AUDIT_NOT_RECORDED }],
+		});
+	});
+
+	it('quem lança, sem o código, segue com o status', async () => {
 		answer('post', '/rest/subscriptions/Product/p1', 503, 'x');
 		const error = await client.subscribe('Product', 'p1').catch((e: Error) => e);
 		expect(error).not.to.be.instanceOf(KonectyAuditNotRecordedError);
 		expect((error as Error).message).to.equal('503 - Service Unavailable');
+	});
+
+	it('sem mensagem do servidor, o erro traz a dele', () => {
+		expect(konectyErrorFromErrors([{ code: AUDIT_NOT_RECORDED } as never])).to.include({
+			name: 'KonectyAuditNotRecordedError',
+			message: 'The action was not performed because its audit record could not be saved',
+		});
 	});
 });
