@@ -25,7 +25,15 @@ export const SORT_ABOVE_MAX_PAGE_SIZE = 'SORT_ABOVE_MAX_PAGE_SIZE';
 /** Teto do servidor. Informativo: quem decide é a API, este valor só evita adivinhação. */
 export const MAX_SORTED_PAGE_SIZE = 1000;
 
-export type KonectyErrorItem = { message: string; code?: string };
+/**
+ * Código da recusa do `update` com `checkUpdatedAt`: o registro mudou depois do `_updatedAt` enviado, e nada foi
+ * gravado. Cada item de `errors` traz o `recordId` de um registro que mudou.
+ *
+ * Espelha `CONFLICT` no SDK Python — manter os dois em sincronia.
+ */
+export const CONFLICT = 'CONFLICT';
+
+export type KonectyErrorItem = { message: string; code?: string; recordId?: string };
 
 /**
  * Lançado quando a ordenação pedida excede o teto. Carrega o `code` para o
