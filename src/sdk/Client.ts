@@ -129,7 +129,11 @@ export type KonectyUserInfo = {
 		impersonatedBy?: { _id: string; name?: string };
 		impersonationExpiresAt?: string;
 	};
-	errors?: string[];
+	/**
+	 * Com `logged: false`, diz que não deu para saber da sessão (servidor em falha, gateway, rede): ela pode seguir viva,
+	 * então não apague cookie. Sem `errors`, não há sessão.
+	 */
+	errors?: string[] | KonectyErrorItem[];
 };
 
 export type KonectyNextOnQueueResult = {
@@ -1293,8 +1297,13 @@ export class KonectyClient {
 				},
 			});
 
-			if (result.status >= 400) {
+			if (result.status === 401) {
 				return { logged: false };
+			}
+
+			// Qualquer outro erro não diz nada sobre a sessão, que pode seguir viva: `errors` avisa (konecty/Konecty#6715).
+			if (result.status >= 400) {
+				return { logged: false, errors: errorItemsFromResponseBody(result.status, result.statusText, await result.text()) };
 			}
 
 			const body = (await result.json()) as KonectyUserInfo;
