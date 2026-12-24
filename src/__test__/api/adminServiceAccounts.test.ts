@@ -166,6 +166,69 @@ describe('Konecty Admin Service Accounts', () => {
 		});
 	});
 
+	describe('group and named access profile', () => {
+		// Equivalent Python test: tests/test_admin.py::test_create_service_account_sends_group_and_named_profile
+		it('Should send group and { profile } on create, and return the group', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			let receivedBody: unknown = null;
+			const data = {
+				_id: 'sa-1',
+				username: 'comercial',
+				role: { _id: 'r', name: 'r' },
+				group: { _id: 'g1', name: 'Comercial' },
+				access: { defaults: false, Contact: 'EquipeIsolada' },
+			};
+			server.use(
+				rest.post(`${ENDPOINT}/api/admin/service-accounts`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(ctx.status(201), ctx.json({ success: true, data }));
+				}),
+			);
+
+			const result = await konecty.createServiceAccount('Comercial', 'comercial', { Contact: { profile: 'EquipeIsolada' } }, { group: { _id: 'g1' } });
+
+			expect(receivedBody).to.deep.equal({
+				name: 'Comercial',
+				username: 'comercial',
+				accessMap: { Contact: { profile: 'EquipeIsolada' } },
+				group: { _id: 'g1' },
+			});
+			expect(result).to.deep.equal({ success: true, data });
+		});
+
+		// Equivalent Python test: tests/test_admin.py::test_create_service_account_omits_group_when_not_given
+		it('Should leave group out when not given', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			let receivedBody: unknown = null;
+			server.use(
+				rest.post(`${ENDPOINT}/api/admin/service-accounts`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(ctx.status(201), ctx.json({ success: true, data: { _id: 'sa-1' } }));
+				}),
+			);
+
+			await konecty.createServiceAccount('X', 'x');
+
+			expect(receivedBody).to.not.have.property('group');
+		});
+
+		// Equivalent Python test: tests/test_admin.py::test_update_service_account_access_sends_named_profile
+		it('Should send { profile } on access update', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			let receivedBody: unknown = null;
+			server.use(
+				rest.put(`${ENDPOINT}/api/admin/service-accounts/sa-1/access`, async (req, res, ctx) => {
+					receivedBody = await req.json();
+					return res.once(ctx.status(200), ctx.json({ success: true, data: { _id: 'sa-1', access: { defaults: false, Contact: 'EquipeIsolada' } } }));
+				}),
+			);
+
+			await konecty.updateServiceAccountAccess('sa-1', { Contact: { profile: 'EquipeIsolada' } });
+
+			expect(receivedBody).to.deep.equal({ accessMap: { Contact: { profile: 'EquipeIsolada' } } });
+		});
+	});
+
 	describe('updateServiceAccountAccess', () => {
 		// Equivalent Python test: tests/test_admin.py::test_update_service_account_access_interpolates_id_and_sends_access_map
 		it('Should PUT /api/admin/service-accounts/:id/access with accessMap', async () => {

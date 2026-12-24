@@ -976,12 +976,12 @@ export class KonectyClient {
 	async createServiceAccount(
 		name: string,
 		username: string,
-		accessMap?: Record<string, adminServiceAccountsDomain.AccessLevel>,
-		options: { capabilities?: adminServiceAccountsDomain.ServiceAccountCapability[] } = {},
+		accessMap?: Record<string, adminServiceAccountsDomain.AccessGrant>,
+		options: { capabilities?: adminServiceAccountsDomain.ServiceAccountCapability[]; group?: { _id: string } } = {},
 	): Promise<adminServiceAccountsDomain.CreateServiceAccountResult> {
 		return adminServiceAccountsDomain.createServiceAccount(
 			{ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey },
-			{ name, username, accessMap, capabilities: options.capabilities },
+			{ name, username, accessMap, capabilities: options.capabilities, group: options.group },
 		);
 	}
 
@@ -1065,7 +1065,7 @@ export class KonectyClient {
 	 */
 	async updateServiceAccountAccess(
 		id: string,
-		accessMap: Record<string, adminServiceAccountsDomain.AccessLevel>,
+		accessMap: Record<string, adminServiceAccountsDomain.AccessGrant>,
 	): Promise<adminServiceAccountsDomain.UpdateServiceAccountAccessResult> {
 		return adminServiceAccountsDomain.updateServiceAccountAccess(
 			{ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey },

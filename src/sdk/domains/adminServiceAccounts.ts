@@ -10,15 +10,22 @@ export type AdminError = SharedError;
 
 export type AccessLevel = 'read' | 'readWrite';
 
+/** O que a conta recebe num módulo: um nível, ou um perfil de acesso do próprio módulo (`<Documento>:access:<nome>`). */
+export type AccessGrant = AccessLevel | { profile: string };
+
+export type ServiceAccountGroup = { _id: string; name?: string };
+
 /** O que uma service account pode fazer além do `accessMap`. O servidor conhece `metaApply` e `checkAccess`. */
 export type ServiceAccountCapability = 'metaApply' | 'checkAccess';
 
 export type CreateServiceAccountBody = {
 	name: string;
 	username: string;
-	accessMap?: Record<string, AccessLevel>;
+	accessMap?: Record<string, AccessGrant>;
 	/** `['metaApply']` deixa a conta chamar `applyMetaBulk` sem acesso a dados; `['checkAccess']`, chamar `checkAccess`. Fora do corpo quando ausente. */
 	capabilities?: ServiceAccountCapability[];
+	/** `_id` de um Group ativo. Só na criação: conta que já existe não ganha grupo. Fora do corpo quando ausente. */
+	group?: { _id: string };
 };
 
 export type ServiceAccountRoleRef = { _id: string; name: string };
@@ -27,6 +34,8 @@ export type ServiceAccountCreated = {
 	_id: string;
 	username: string;
 	role: ServiceAccountRoleRef;
+	/** Presente quando a conta tem grupo. */
+	group?: ServiceAccountGroup;
 	access: Record<string, unknown>;
 	/** Present when the auto-provisioned role isn't yet in the Namespace's `mcpRoleIds` allowlist — REST access is unaffected. */
 	mcpRoleHint?: string;
@@ -45,12 +54,14 @@ export type ServiceAccountSummary = {
 	name?: string;
 	username?: string;
 	active?: boolean;
+	/** Presente quando a conta tem grupo. */
+	group?: ServiceAccountGroup;
 	access: Record<string, unknown>;
 	pats: ServiceAccountPatEntry[];
 };
 
 export type UpdateServiceAccountAccessBody = {
-	accessMap?: Record<string, AccessLevel>;
+	accessMap?: Record<string, AccessGrant>;
 };
 
 export type CreateServiceAccountPatBody = {
@@ -76,7 +87,7 @@ const base = (opts: AdminServiceAccountsClientOptions) => ({
 
 /**
  * POST /api/admin/service-accounts (SA-01) — creates a service-account User
- * with a sovereign `access` map (`{document -> 'read'|'readWrite'}`, applied
+ * with a sovereign `access` map (`{document -> 'read'|'readWrite'|{profile}}`, applied
  * on top of `{defaults: false}`) instead of inheriting from a Role. Requires
  * an admin session.
  */
