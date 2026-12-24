@@ -115,6 +115,11 @@ export async function listServiceAccounts(opts: AdminServiceAccountsClientOption
  * map of a service account from scratch, so a document dropped from the new
  * `accessMap` is actually removed rather than left stale. Requires an admin
  * session.
+ *
+ * The backend refuses here (400) a named profile with any permission beyond
+ * `readWrite`: deleting, changing the owner, changing another person's
+ * password. A 409 means the map changed during the check: read the account
+ * again and retry.
  */
 export async function updateServiceAccountAccess(
 	opts: AdminServiceAccountsClientOptions,
