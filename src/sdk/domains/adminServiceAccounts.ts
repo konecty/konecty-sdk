@@ -116,9 +116,10 @@ export async function listServiceAccounts(opts: AdminServiceAccountsClientOption
  * `accessMap` is actually removed rather than left stale. Requires an admin
  * session.
  *
- * The backend refuses here (400) a named profile with any permission beyond
- * `readWrite`: deleting, changing the owner, changing another person's
- * password. A 409 means the map changed during the check: read the account
+ * The backend refuses here (400) a named profile that gives more than
+ * `readWrite` gives in that module: deleting, changing the owner, changing
+ * another person's password, using a stored credential, or a filter different
+ * from the one `readWrite` has there. A 409 means the map changed during the check: read the account
  * again and retry.
  */
 export async function updateServiceAccountAccess(
