@@ -74,6 +74,7 @@ export const CREDENTIAL_ERROR_CODES = [
 	'credential-address-not-allowed',
 	'credential-refresh-failed',
 	'credential-request-failed',
+	'credential-response-too-large',
 	/** Impersonated (support) sessions never write or use a credential. */
 	'IMPERSONATED_SESSION_FORBIDDEN',
 ] as const;

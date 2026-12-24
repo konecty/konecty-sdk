@@ -149,10 +149,11 @@ describe('Konecty connector credentials', () => {
 
 	// Equivalent Python test: tests/test_credentials.py::test_proxy_refusals_come_back_with_their_code
 	it.each([
-		['credential-address-not-allowed', 'Address of mcp.internal is not reachable by credential calls on this server'],
-		['IMPERSONATED_SESSION_FORBIDDEN', 'Impersonated support sessions cannot write or use credentials'],
-	])('returns the 403 %s and lists it as a credential code', async (code, message) => {
-		capture('post', `${SLOT_URL}/request`, 403, { success: false, errors: [{ message, code }] });
+		[403, 'credential-address-not-allowed', 'Address of mcp.internal is not reachable by credential calls on this server'],
+		[403, 'IMPERSONATED_SESSION_FORBIDDEN', 'Impersonated support sessions cannot write or use credentials'],
+		[502, 'credential-response-too-large', 'Response from https://mcp.internal is larger than the limit'],
+	])('returns the %i %s and lists it as a credential code', async (status, code, message) => {
+		capture('post', `${SLOT_URL}/request`, status, { success: false, errors: [{ message, code }] });
 
 		const result = await konecty().requestWithCredential('DemoConta', 'conta 1', 'github', {
 			url: 'https://mcp.internal/mcp',
