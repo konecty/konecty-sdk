@@ -111,11 +111,15 @@ export type KonectyLoginResult = {
 	user?: UnionToIntersection<
 		PickFromPath<User, 'access' | 'admin' | 'email' | 'group' | 'locale' | 'login' | 'name' | 'role' | '_id'>
 	>;
+	/** `true` com `Namespace.authCookieHttpOnly`: o servidor já gravou o cookie com `HttpOnly`, e nada no navegador deve gravar outro. */
+	authCookieHttpOnly?: boolean;
 	errors?: string[];
 };
 
 export type KonectyUserInfo = {
 	logged: boolean;
+	/** `true` com `Namespace.authCookieHttpOnly`: o servidor já gravou o cookie com `HttpOnly`, e nada no navegador deve gravar outro. */
+	authCookieHttpOnly?: boolean;
 	// `redirectURL` é a página para onde levar o usuário ao abrir a interface; `null`
 	// quando a ficha não define uma (konecty/Konecty, `src/imports/auth/info/index.ts`).
 	user?: User & {
@@ -806,7 +810,7 @@ export class KonectyClient {
 			if (body.success) {
 				this.#options.accessKey = body.authId;
 
-				if (isBrowser && extraData?.disableSetCookie !== true) {
+				if (isBrowser && extraData?.disableSetCookie !== true && body.authCookieHttpOnly !== true) {
 					Cookies.set('_authTokenId', body.authId as string);
 				}
 			}
@@ -843,7 +847,7 @@ export class KonectyClient {
 
 		this.#options.accessKey = session.authId;
 
-		if (isBrowser) {
+		if (isBrowser && session.authCookieHttpOnly !== true) {
 			Cookies.set('_authTokenId', session.authId);
 		}
 
@@ -1293,7 +1297,7 @@ export class KonectyClient {
 			if (body.logged && userToken != null) {
 				this.#options.accessKey = userToken;
 
-				if (isBrowser && disableSetCookie !== true) {
+				if (isBrowser && disableSetCookie !== true && body.authCookieHttpOnly !== true) {
 					Cookies.set('_authTokenId', userToken);
 				}
 			}
