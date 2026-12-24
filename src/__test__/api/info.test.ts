@@ -240,3 +240,46 @@ describe('Konecty info (support session fields)', () => {
 		expect(info.user?.impersonationExpiresAt).to.equal('2099-01-01T01:00:00.000Z');
 	});
 });
+
+/**
+ * Hub #6715: `logged: false` sozinho é "não há sessão"; com `errors`, é "não deu para saber", e a sessão pode seguir
+ * viva. Mesma entrada e mesma saída em `tests/test_user_info.py::test_info_tells_no_session_from_unknown` (SDK Python).
+ */
+describe('Konecty info (sem sessão ou não deu para saber)', () => {
+	const down = { success: false, errors: [{ message: 'Internal server error', code: 'INTERNAL_ERROR' }] };
+
+	it.each([
+		['200 com logged: false', 200, JSON.stringify({ logged: false, user: null }), { logged: false, user: null }],
+		['401 sem corpo', 401, '', { logged: false }],
+		['401 com corpo', 401, JSON.stringify({ errors: [{ message: 'Unauthorized', code: 'UNAUTHORIZED' }] }), { logged: false }],
+		['500 do Konecty com o banco fora', 500, JSON.stringify(down), { logged: false, errors: down.errors }],
+		['502 do gateway, em HTML', 502, '<html></html>', { logged: false, errors: [{ message: '502 - Bad Gateway' }] }],
+		[
+			'502 que diz ser JSON e não é',
+			502,
+			'{upstream error',
+			{ logged: false, errors: [{ message: '502 - Bad Gateway' }] },
+		],
+		[
+			'429 sem código',
+			429,
+			JSON.stringify({ message: 'slow down' }),
+			{ logged: false, errors: [{ message: '429 - Too Many Requests' }] },
+		],
+	])('%s', async (_case, status, body, expected) => {
+		mockIsBrowserGetter.mockReturnValue(false);
+		server.use(
+			rest.get('http://localhost:3000/rest/auth/info', (req, res, ctx) =>
+				res.once(
+					ctx.status(status),
+					ctx.set('Content-Type', body.startsWith('{') ? 'application/json' : 'text/html'),
+					ctx.body(body),
+				),
+			),
+		);
+
+		const info = await new KonectyClient({ endpoint: 'http://localhost:3000' }).info('fake-auth-id');
+
+		expect(info).to.deep.equal(expected);
+	});
+});
