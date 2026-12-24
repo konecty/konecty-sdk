@@ -28,6 +28,7 @@
 		"./types/graph": "./dist/sdk/types/graph.js",
 		"./types/pivot": "./dist/sdk/types/pivot.js",
 		"./User": "./dist/sdk/User.js",
+		"./webhookSignature": "./dist/sdk/webhookSignature.js",
 		"./TypeUtils": "./dist/sdk/TypeUtils.js",
 		"./FilesManager": "./dist/sdk/FilesManager.js",
 		"./package.json": "./package.json",
@@ -58,6 +59,9 @@
 			],
 			"User": [
 				"./dist/sdk/User.d.ts"
+			],
+			"webhookSignature": [
+				"./dist/sdk/webhookSignature.d.ts"
 			],
 			"TypeUtils": [
 				"./dist/sdk/TypeUtils.d.ts"
