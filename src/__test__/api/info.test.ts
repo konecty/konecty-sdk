@@ -255,6 +255,12 @@ describe('Konecty info (sem sessão ou não deu para saber)', () => {
 		['500 do Konecty com o banco fora', 500, JSON.stringify(down), { logged: false, errors: down.errors }],
 		['502 do gateway, em HTML', 502, '<html></html>', { logged: false, errors: [{ message: '502 - Bad Gateway' }] }],
 		[
+			'502 que diz ser JSON e não é',
+			502,
+			'{upstream error',
+			{ logged: false, errors: [{ message: '502 - Bad Gateway' }] },
+		],
+		[
 			'429 sem código',
 			429,
 			JSON.stringify({ message: 'slow down' }),
