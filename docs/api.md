@@ -151,7 +151,7 @@ const changed = result.errors?.filter(error => typeof error !== 'string' && erro
 
 - Um conflito e **nenhum** registro do pedido é gravado. Leia de novo e refaça a mudança sobre o valor atual.
 - Para encadear, use o `_updatedAt` que volta em `data`.
-- Falha sem `code`, como a de rede, não diz se a gravação aconteceu: leia o registro antes de repetir.
+- `code: INTERNAL_ERROR` e falha sem `code`, como a de rede, não dizem se a gravação aconteceu: leia o registro antes de repetir.
 - Exige um Konecty com `data.update.checkUpdatedAt` em `GET /rest/features`. O anterior ignora a opção.
 
 ### Ordenação acima de 1000 registros
