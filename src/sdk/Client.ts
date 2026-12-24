@@ -222,7 +222,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates(data)),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				return { success: false, errors: errorItemsFromResponseBody(result.status, result.statusText, await result.text()) };
 			}
 
 			const body = await result.json();
@@ -252,7 +252,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates({ ids, data })),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				return { success: false, errors: errorItemsFromResponseBody(result.status, result.statusText, await result.text()) };
 			}
 
 			const body = await result.json();
@@ -278,7 +278,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates({ ids })),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				return { success: false, errors: errorItemsFromResponseBody(result.status, result.statusText, await result.text()) };
 			}
 
 			const body = await result.json();
@@ -1507,7 +1507,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates(payload)),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				return { success: false, errors: errorItemsFromResponseBody(result.status, result.statusText, await result.text()) };
 			}
 
 			const body = await result.json();
@@ -1531,6 +1531,7 @@ export type { KpiConfig, KpiResult } from './types/query';
  * (domain, expiry) would otherwise end up with two cookies of the same name.
  */
 export { exchangeGoogleCode, getGoogleLoginUrl, getLoginOptions, impersonate, KonectyGoogleSessionError, KonectyImpersonateError } from './domains/auth';
+export { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError } from './errors';
 export { KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
 export type { KonectyErrorItem } from './errors';
 /**

@@ -401,3 +401,20 @@ A lista abaixo indica funcionalidades expostas pelo CRM que o SDK atualmente **n
 - **UI/Meta**: POST/DELETE /api/document/:id; GET /api/document/rebuild-references; GET/POST/PUT/DELETE /api/dashboards e rotas de widgets; GET /api/auth/login-options, POST request-otp, verify-otp; GET /api/info/logo; GET /api/translation/:lang.
 
 Referência das rotas do CRM: repositório Konecty em `src/server/routes/rest/` e `src/server/routes/api/`.
+
+## Auditoria de conta de serviço
+
+O Konecty só faz a ação de uma conta de serviço depois de gravar a auditoria dela. Se não conseguir, responde HTTP 503 com o código `AUDIT_NOT_RECORDED`: nada foi gravado nem enviado, e o mesmo pedido pode ser repetido.
+
+- `create`, `update`, `delete`, `updateAccess` e o `FilesManager` não lançam: o código vem em `errors[0].code`.
+- Comentários, inscrições, notificações, troca de responsável, consultas salvas e jobs de pivot lançam `KonectyAuditNotRecordedError`, com `.code`.
+
+```ts
+import { AUDIT_NOT_RECORDED } from '@konecty/sdk/Client';
+
+const result = await client.create('Contact', data);
+const [error] = result.errors ?? [];
+if (typeof error === 'object' && 'code' in error && error.code === AUDIT_NOT_RECORDED) { /* tente de novo */ }
+```
+
+O SDK não repete sozinho. O servidor anuncia a regra em `GET /rest/features` como `audit.serviceAccounts.blocking`. Equivalente Python: `KonectyAuditNotRecordedError` em `KonectySdkPython.lib.exceptions`.

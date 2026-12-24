@@ -1,6 +1,7 @@
 import fetch from 'isomorphic-fetch';
 
 import logger from '../../lib/logger';
+import { errorFromResponseBody } from '../errors';
 import type { CreatePivotJobParams, PivotJob, PivotJobErrorCode, PivotJobResult, RunPivotJobOptions } from '../types/pivot';
 
 export type PivotJobsClientOptions = { endpoint: string; accessKey?: string };
@@ -30,7 +31,7 @@ async function call<T>(opts: PivotJobsClientOptions, method: string, path: strin
 	if (res.status >= 400) {
 		const errBody = await res.text();
 		logger.error(`${res.status} ${res.statusText}`, { url, body: errBody });
-		throw new Error(`${res.status} - ${res.statusText}`);
+		throw errorFromResponseBody(res.status, res.statusText, errBody);
 	}
 	return res.json() as Promise<T>;
 }
