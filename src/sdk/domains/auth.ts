@@ -108,12 +108,7 @@ export class KonectyGoogleSessionError extends Error {
 	}
 }
 
-const GOOGLE_SESSION_ERROR_CODES: readonly GoogleSessionErrorCode[] = [
-	'invalid_code',
-	'expired_code',
-	'user_not_found',
-	'user_inactive',
-];
+const GOOGLE_SESSION_ERROR_CODES: readonly GoogleSessionErrorCode[] = ['invalid_code', 'expired_code', 'user_not_found', 'user_inactive'];
 
 function toGoogleSessionErrorCode(body: GoogleSessionResponse | null): GoogleSessionErrorCode | 'failed' {
 	const code = body?.errors?.find(error => GOOGLE_SESSION_ERROR_CODES.includes(error?.code as GoogleSessionErrorCode))?.code;
