@@ -10,14 +10,14 @@ export type AdminError = SharedError;
 
 export type AccessLevel = 'read' | 'readWrite';
 
-/** O que uma service account pode fazer além do `accessMap`. Hoje o servidor só conhece `metaApply`. */
-export type ServiceAccountCapability = 'metaApply';
+/** O que uma service account pode fazer além do `accessMap`. O servidor conhece `metaApply` e `checkAccess`. */
+export type ServiceAccountCapability = 'metaApply' | 'checkAccess';
 
 export type CreateServiceAccountBody = {
 	name: string;
 	username: string;
 	accessMap?: Record<string, AccessLevel>;
-	/** `['metaApply']` deixa a conta chamar `applyMetaBulk` sem acesso a dados. Fora do corpo quando ausente. */
+	/** `['metaApply']` deixa a conta chamar `applyMetaBulk` sem acesso a dados; `['checkAccess']`, chamar `checkAccess`. Fora do corpo quando ausente. */
 	capabilities?: ServiceAccountCapability[];
 };
 

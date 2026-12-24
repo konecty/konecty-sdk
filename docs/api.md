@@ -102,6 +102,7 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | listServiceAccounts | GET | /api/admin/service-accounts |
 | updateServiceAccountAccess | PUT | /api/admin/service-accounts/:id/access |
 | createServiceAccountPat | POST | /api/admin/service-accounts/:id/pats |
+| checkAccess | POST | /api/access/check |
 
 Parâmetros: find usa query string com filter, sort, limit, start, fields (serializados em JSON) e, opcionalmente, getTotal=false (ver "Busca sem contagem total" abaixo). findStream usa os mesmos parâmetros de find mais includeTotal (opcional); a resposta é NDJSON (uma linha JSON por registro); quando includeTotal é true, o total vem no header X-Total-Count. streamCount usa filter e opcionalmente displayName, displayType, sort, withDetailFields; retorna JSON com success e total. create envia o documento no body em JSON. update envia body com ids e data. delete envia body com ids. lookup usa query com search e opções de filtro/paginação. login envia user, password (hash MD5 e SHA256), geolocation e outros campos em application/x-www-form-urlencoded.
 
@@ -367,6 +368,10 @@ Nenhum destes métodos lança em 4xx/5xx: o corpo de resposta do CRM já é um `
 - **listServiceAccounts()** — GET /api/admin/service-accounts. Retorna `{ success: true, data: ServiceAccountSummary[] }`, cada item com seus PATs (nunca `hashedToken`).
 - **updateServiceAccountAccess(id, accessMap)** — PUT /api/admin/service-accounts/:id/access. Substitui o `access` inteiro — um documento removido do novo `accessMap` deixa de ter acesso, não fica obsoleto.
 - **createServiceAccountPat(id, name, expiresAt?)** — POST /api/admin/service-accounts/:id/pats. Cunha um PAT para uma service account em nome do admin; o CRM recusa se `id` não for uma service account (admin nunca cunha PAT para um usuário humano). Retorna `{ success: true, data: { _id, token } }` (show-once).
+
+**Service account com a capacidade `checkAccess`:**
+
+- **checkAccess({ userId, document, recordId, fields? })** — POST /api/access/check. Pergunta se outra pessoa pode ler e alterar um registro. Retorna `{ success: true, data: { canRead, canUpdate } }`. **Para autorizar uma ação, exija os dois valores e mande os `fields` dela**: um perfil pode alterar um registro que não lê, e sem `fields` o `canUpdate` só diz que há algum campo alterável. `success: false` é erro, não "não pode": 400, 401, 403, 404 (o registro não existe ou a conta não o lê) ou 500. A conta é criada com `createServiceAccount(name, username, accessMap, { capabilities: ['checkAccess'] })`.
 
 ## Eventos das regras `events[]` (fila e webhook)
 

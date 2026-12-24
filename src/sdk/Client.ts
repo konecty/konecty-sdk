@@ -19,6 +19,7 @@ import * as adminMetaBulkDomain from './domains/adminMetaBulk';
 import * as adminServiceAccountsDomain from './domains/adminServiceAccounts';
 import * as authDomain from './domains/auth';
 import * as changeUserDomain from './domains/changeUser';
+import * as checkAccessDomain from './domains/checkAccess';
 import * as commentsDomain from './domains/comments';
 import * as dreamReportDomain from './domains/dreamReport';
 import * as exportDomain from './domains/export';
@@ -910,6 +911,15 @@ export class KonectyClient {
 	}
 
 	/**
+	 * POST /api/access/check — pergunta se outra pessoa pode ler e alterar um registro (`access.check` em
+	 * `docs/features.json`). Exige o PAT de uma service account com a capacidade `checkAccess`. Para autorizar uma ação,
+	 * exija `canRead` e `canUpdate` e mande os `fields` dela. Par do `check_access` no SDK Python.
+	 */
+	async checkAccess(question: checkAccessDomain.CheckAccessQuestion): Promise<checkAccessDomain.CheckAccessResult> {
+		return checkAccessDomain.checkAccess({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, question);
+	}
+
+	/**
 	 * GET /api/admin/pats — lists every Personal Access Token and legacy
 	 * perpetual token across the namespace (`admin.listAllPats` in
 	 * `docs/features.json`). Requires an admin session.
@@ -1582,6 +1592,7 @@ export type {
 	UpdateServiceAccountAccessBody,
 	UpdateServiceAccountAccessResult,
 } from './domains/adminServiceAccounts';
+export type { CheckAccessData, CheckAccessQuestion, CheckAccessResult } from './domains/checkAccess';
 export { QUEUE_NO_ELIGIBLE_USER } from './domains/queue';
 export type { NextOnQueueOptions, NextOnQueueResponse, QueueStatus } from './domains/queue';
 export { PivotJobError } from './domains/pivotJobs';
