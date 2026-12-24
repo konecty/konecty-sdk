@@ -130,12 +130,29 @@ A classe base KonectyModule (e as subclasses UserModule, RoleModule, GroupModule
 - **getHistory**: getHistory do client → GET /rest/data/:document/:dataId/history.
 - **validate**: apenas local (validação de campos obrigatórios), não chama o CRM.
 - **create**: create do client → POST /rest/data/:document.
-- **update**: update do client → PUT /rest/data/:document.
+- **update**: update do client → PUT /rest/data/:document. Aceita `{ checkUpdatedAt: true }` como terceiro argumento (ver "Conferência de conflito no update").
 - **delete**: delete do client → DELETE /rest/data/:document.
 - **lookup**: lookup do client → GET /rest/data/:document/lookup/:field.
 - **filesManager**: retorna uma instância de FilesManager configurada para o módulo; não faz chamada direta.
 
 O nome do documento usado nas rotas é o `name` do ModuleConfig (ex.: User, Role, Group).
+
+### Conferência de conflito no update
+
+Por padrão a última gravação vence: um `_updatedAt` antigo grava por cima do que outra pessoa gravou. Para recusar a
+gravação quando o registro mudou depois da leitura, peça a conferência:
+
+```ts
+import { CONFLICT } from '@konecty/sdk';
+
+const result = await client.update('Product', { credits: 9 }, [{ _id, _updatedAt }], { checkUpdatedAt: true });
+const changed = result.errors?.filter(error => typeof error !== 'string' && error.code === CONFLICT); // cada um com recordId
+```
+
+- Um conflito e **nenhum** registro do pedido é gravado. Leia de novo e refaça a mudança sobre o valor atual.
+- Para encadear, use o `_updatedAt` que volta em `data`.
+- `code: INTERNAL_ERROR` e falha sem `code`, como a de rede, não dizem se a gravação aconteceu: leia o registro antes de repetir.
+- Exige um Konecty com `data.update.checkUpdatedAt` em `GET /rest/features`. O anterior ignora a opção.
 
 ### Ordenação acima de 1000 registros
 

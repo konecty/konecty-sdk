@@ -155,6 +155,8 @@ export type KonectyNextOnQueueResult = {
 	};
 	errors?: queueDomain.NextOnQueueResponse['errors'];
 };
+export type KonectyUpdateOptions = { checkUpdatedAt?: boolean };
+
 export class KonectyClient {
 	static defaults: KonectyClientOptions = {};
 	#options: KonectyClientOptions;
@@ -241,10 +243,16 @@ export class KonectyClient {
 		}
 	}
 
+	/**
+	 * Por padrão a última gravação vence, mesmo com `_updatedAt` antigo. Com `checkUpdatedAt: true`, se algum registro
+	 * mudou depois do `_updatedAt` enviado, nada é gravado e `errors` traz `code: CONFLICT` e o `recordId` de cada um.
+	 * Servidor sem `data.update.checkUpdatedAt` em `GET /rest/features` ignora a opção.
+	 */
 	async update<T = KonectyDocument>(
 		module: string,
 		data: object,
 		ids: object[],
+		options: KonectyUpdateOptions = {},
 	): Promise<KonectyFindResult<T & KonectyDocument>> {
 		try {
 			const result = await fetch(`${this.#options.endpoint}/rest/data/${module}`, {
@@ -253,7 +261,7 @@ export class KonectyClient {
 					Authorization: this.#options.accessKey ?? '',
 					'Content-Type': 'application/json',
 				},
-				body: JSON.stringify(serializeDates({ ids, data })),
+				body: JSON.stringify(serializeDates({ ids, data, ...(options.checkUpdatedAt && { checkUpdatedAt: true }) })),
 			});
 			if (result.status >= 400) {
 				throw new Error(`${result.status} - ${result.statusText}`);
@@ -1540,7 +1548,7 @@ export type { KpiConfig, KpiResult } from './types/query';
  * (domain, expiry) would otherwise end up with two cookies of the same name.
  */
 export { exchangeGoogleCode, getGoogleLoginUrl, getLoginOptions, impersonate, KonectyGoogleSessionError, KonectyImpersonateError } from './domains/auth';
-export { KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
+export { CONFLICT, KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
 export type { KonectyErrorItem } from './errors';
 /**
  * Filtro de busca por raio geográfico: `{ lat, lng, radius }` ou

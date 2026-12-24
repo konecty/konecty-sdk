@@ -1,4 +1,4 @@
-import { History, KonectyClient, KonectyClientOptions, KonectyFindResult } from '@konecty/sdk/Client';
+import { History, KonectyClient, KonectyClientOptions, KonectyFindResult, KonectyUpdateOptions } from '@konecty/sdk/Client';
 import { FilesManager } from '@konecty/sdk/FilesManager';
 import { MetadataField, MetadataLabel } from '@konecty/sdk/types/metadata';
 import get from 'lodash/get';
@@ -275,8 +275,9 @@ export class KonectyModule<
 	async update(
 		document: Nullable<Document>,
 		ids: Array<PickFromPath<Document, '_id' | '_updatedAt'>>,
+		options?: KonectyUpdateOptions,
 	): Promise<ModuleActionResult<Document>> {
-		const result = await this.#client.update(this.#config.name, document, ids);
+		const result = await this.#client.update(this.#config.name, document, ids, options);
 
 		return result as ModuleActionResult<Document>;
 	}
