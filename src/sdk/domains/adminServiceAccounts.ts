@@ -90,6 +90,11 @@ const base = (opts: AdminServiceAccountsClientOptions) => ({
  * with a sovereign `access` map (`{document -> 'read'|'readWrite'|{profile}}`, applied
  * on top of `{defaults: false}`) instead of inheriting from a Role. Requires
  * an admin session.
+ *
+ * Before sending `group`, check that `GET /rest/features` lists
+ * `admin.serviceAccounts.createWithGroup`: an older backend ignores it without
+ * an error. A profile with `changePassword` is refused (400), including the
+ * module's own profile behind `read` or `readWrite`.
  */
 export async function createServiceAccount(opts: AdminServiceAccountsClientOptions, body: CreateServiceAccountBody): Promise<CreateServiceAccountResult> {
 	const { url, headers } = base(opts);
@@ -117,11 +122,12 @@ export async function listServiceAccounts(opts: AdminServiceAccountsClientOption
  * session.
  *
  * The backend refuses here (400) a named profile that gives more than
- * `readWrite` gives in that module: deleting, changing the owner, changing
- * another person's password, using a stored credential, a field `readWrite`
- * closes, or a filter different from the one it has there for an action the
- * profile allows. A 409 means the map changed during the check: read the account
- * again and retry.
+ * `readWrite` gives in that module: deleting, changing the owner, using a
+ * stored credential, a field `readWrite` closes, or a filter different from the
+ * one it has there for an action the profile allows. Changing another person's
+ * password is refused as on creation, unless the account already has that
+ * profile in the module. A 409 means the map changed during the check: read the
+ * account again and retry.
  */
 export async function updateServiceAccountAccess(
 	opts: AdminServiceAccountsClientOptions,
