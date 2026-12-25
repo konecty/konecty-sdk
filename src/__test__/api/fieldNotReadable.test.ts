@@ -81,6 +81,31 @@ describe('filtro ou ordenação por campo sem leitura', () => {
 		expect(error.message).to.include(String(operation[3]));
 	});
 
+	/* Os mesmos corpos de `test_unreadable_body_keeps_the_status_error` no SDK Python */
+	it.each([
+		['html', '<html>Bad Gateway</html>'],
+		['list', '[]'],
+		['null_meta', '{"_meta": null}'],
+		['empty', ''],
+		['code_not_text', '{"errors": [{"code": {}}]}'],
+		['too_deep', '['.repeat(200_000)],
+		['large', 'x'.repeat(5_000_000)],
+	])('corpo sem erro legível (%s) mantém o status na mensagem', async (_name, body) => {
+		server.use(rest.post(`${URL}/rest/query/json`, (_req, res, ctx) => res(ctx.status(502), ctx.body(body))));
+
+		const error = await failureOf(() => client.executeQueryJson({ document: 'Product', filter } as never));
+
+		expect(error.message).to.equal('502 - Bad Gateway');
+	});
+
+	it('lê os errors fora de _meta', async () => {
+		server.use(
+			rest.post(`${URL}/rest/query/json`, (_req, res, ctx) => res(ctx.status(400), ctx.json({ _meta: { success: false }, errors: ERRORS }))),
+		);
+
+		expect(await failureOf(() => client.executeQueryJson({ document: 'Product', filter } as never))).to.be.instanceOf(KonectyFieldNotReadableError);
+	});
+
 	it('find do client devolve o código em errors, e o do módulo lança', async () => {
 		server.use(rest.get(`${URL}/rest/data/:document/find`, (_req, res, ctx) => res(ctx.status(400), ctx.json(BODY))));
 

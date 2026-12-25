@@ -201,9 +201,8 @@ volta, e a mensagem nomeia os campos: tire-os do pedido.
 | `runPivotJob` | lança `PivotJobError`, com `code` `internal` e a mensagem do servidor |
 
 `getKpi`, `getGraph`, `getPivot`, `exportList`, `executeQueryJson` e `executeQuerySql` lançam também os outros erros com
-classe própria (`KonectySortLimitError`, os de `within_radius`). As demais falhas seguem com o status na mensagem. Em KPI e
-gráfico, o erro do pedido responde 400, e não mais 500, nos servidores que têm este código: confira se quem repete em 5xx
-ou compara a mensagem depende disso.
+classe própria (`KonectySortLimitError`, os de `within_radius`). As demais falhas seguem com o status na mensagem. Quem
+comparava a mensagem `400 - Bad Request` desses códigos passa a comparar o `code`.
 
 Equivalente Python: `KonectyFieldNotReadableError` em `KonectySdkPython.lib.exceptions`.
 
