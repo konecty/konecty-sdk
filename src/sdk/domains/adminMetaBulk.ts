@@ -12,6 +12,12 @@ import logger from '../../lib/logger';
  * erros chegam em quatro formas e todas viram `errors: [{message, code?}]`, com `status`:
  * `{errors: [...]}`, o corpo do Fastify no 413, `{error: '...'}` e texto puro (`Forbidden`).
  *
+ * Com `module`, o lote também versiona o módulo e roda migrações. Erros novos, todos `{error}`: 400 (módulo
+ * inválido), 403 (migração com `script` sem token de admin; nada foi gravado), 409 (módulo em aplicação por outro
+ * pod, migração já aplicada editada, downgrade sem `down`; ou a trava perdida no meio do apply, quando parte pode ter
+ * sido gravada: confira em `listModules`) e 422 (uma migração falhou; o `error` vira a mensagem e diz se as metas
+ * entraram: `metas aplicadas; …` quando falha um `up`, `metas não aplicadas; …` quando falha um `down` da volta).
+ *
  * Paridade: `apply_meta_bulk` no SDK Python, mesma tabela de casos em `tests/test_meta_bulk.py`.
  */
 
@@ -24,7 +30,47 @@ export type HookMode = 'preserve' | 'replace';
 
 export type HookFieldName = 'scriptBeforeValidation' | 'validationScript' | 'scriptAfterSave' | 'validationData';
 
+/** Operação declarativa de migração; o servidor recusa qualquer outra (`dropCollection`, por exemplo). */
+export type MigrationOp =
+	| {
+			op: 'createIndex';
+			document: string;
+			keys: Record<string, 1 | -1 | string>;
+			options?: {
+				name?: string;
+				unique?: boolean;
+				sparse?: boolean;
+				partialFilterExpression?: Record<string, unknown>;
+			};
+	  }
+	| { op: 'dropIndex'; document: string; name: string }
+	| { op: 'updateMany'; document: string; filter: Record<string, unknown>; set?: Record<string, unknown>; unset?: string[] }
+	| { op: 'renameField'; document: string; from: string; to: string };
+
+/**
+ * Lista de operações, ou um script que roda no servidor como o `scriptAfterSave` (com `Models`, `console` e `moment`).
+ * O servidor só roda script com token de admin; com `metaApply`, responde 403.
+ */
+export type MigrationStep = MigrationOp[] | { script: string };
+
+export type MetaModuleMigration = {
+	/** `NNNN-kebab`, por exemplo `0001-indice-por-nivel`. */
+	id: string;
+	up: MigrationStep;
+	down?: MigrationStep;
+};
+
+export type MetaModule = {
+	/** `^[a-z][a-z0-9-]*$`; `core` e `seed` são reservados. */
+	name: string;
+	/** semver `x.y.z`. */
+	version: string;
+	migrations?: MetaModuleMigration[];
+};
+
 export type ApplyMetaBulkOptions = {
+	/** Módulo versionado do lote: o servidor registra a versão e roda as migrações pendentes (ou as `down`, num downgrade). */
+	module?: MetaModule;
 	/** Remove do banco todo metadado que não está em `items`. O servidor recusa junto com `dryRun` ou `namespacePatch`. */
 	deleteRemoved?: boolean;
 	/** Devolve `plan` e não grava nada. */
@@ -49,6 +95,12 @@ export type ApplyMetaBulkPlan = {
 	namespace?: { keys: string[] };
 };
 
+export type ApplyMetaBulkModuleResult =
+	/** Aplicação real. */
+	| { name: string; version: string; previousVersion: string | null; migrations: { id: string; direction: 'up' | 'down' }[] }
+	/** Com `dryRun`. */
+	| { name: string; version: string; pending: string[]; undo: string[] };
+
 export type ApplyMetaBulkData = {
 	applied: number;
 	created: number;
@@ -59,6 +111,8 @@ export type ApplyMetaBulkData = {
 	preservedHooks: Record<string, HookFieldName[]>;
 	/** Só na resposta de um `dryRun`. */
 	plan?: ApplyMetaBulkPlan;
+	/** Só quando o lote levou `module`. */
+	module?: ApplyMetaBulkModuleResult;
 };
 
 export type MetaBulkError = { message: string; code?: string } & Record<string, unknown>;
@@ -114,6 +168,7 @@ export async function applyMetaBulk(
 		...(options.dryRun != null && { dryRun: options.dryRun }),
 		...(options.hookMode != null && { hookMode: options.hookMode }),
 		...(options.namespacePatch != null && { namespacePatch: options.namespacePatch }),
+		...(options.module != null && { module: options.module }),
 	};
 
 	try {
