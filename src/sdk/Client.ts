@@ -5,7 +5,7 @@ import Cookies from 'js-cookie';
 import get from 'lodash/get';
 import qs from 'qs';
 
-import { errorItemsFromResponseBody, KonectyErrorItem } from './errors';
+import { errorFromResponseBody, errorItemsFromResponseBody, errorsReturned, KonectyErrorItem } from './errors';
 import { UserGroupType } from './User';
 
 import { PickFromPath, UnionToIntersection } from '@konecty/sdk/TypeUtils';
@@ -228,7 +228,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates(data)),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -238,7 +238,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -264,7 +264,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates({ ids, data, ...(options.checkUpdatedAt && { checkUpdatedAt: true }) })),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -274,7 +274,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -290,7 +290,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates({ ids })),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -300,7 +300,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -1524,7 +1524,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates(payload)),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -1534,7 +1534,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -1550,6 +1550,7 @@ export type { KpiConfig, KpiResult } from './types/query';
 export { exchangeGoogleCode, getGoogleLoginUrl, getLoginOptions, impersonate, KonectyGoogleSessionError, KonectyImpersonateError } from './domains/auth';
 export { CONFLICT, KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
 export type { KonectyErrorItem } from './errors';
+export { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError } from './errors';
 /**
  * Filtro de busca por raio geográfico: `{ lat, lng, radius }` ou
  * `{ record, radius }`, raio em metros; `_distance` (metros) em cada registro e

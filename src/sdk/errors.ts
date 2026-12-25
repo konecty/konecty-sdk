@@ -56,6 +56,29 @@ export class KonectySortLimitError extends Error {
 	}
 }
 
+/**
+ * A ação de uma conta de serviço não foi feita porque o Konecty não conseguiu gravar a auditoria dela (HTTP 503). Nada
+ * foi gravado nem enviado: repita o mesmo pedido. O servidor anuncia a regra em `GET /rest/features` como
+ * `audit.serviceAccounts.blocking`.
+ *
+ * `create`, `update`, `delete` e `updateAccess` não lançam: o código vem em `errors[0].code`. Os métodos que lançam (comentários,
+ * inscrições, notificações, troca de responsável e consultas salvas) lançam `KonectyAuditNotRecordedError`.
+ *
+ * Espelha `AUDIT_NOT_RECORDED` no SDK Python — manter os dois em sincronia.
+ */
+export const AUDIT_NOT_RECORDED = 'AUDIT_NOT_RECORDED';
+
+/** Espelha `KonectyAuditNotRecordedError` no SDK Python — manter os dois em sincronia. */
+export class KonectyAuditNotRecordedError extends Error {
+	code: typeof AUDIT_NOT_RECORDED;
+
+	constructor(message?: string) {
+		super(message ?? 'The action was not performed because its audit record could not be saved');
+		this.name = 'KonectyAuditNotRecordedError';
+		this.code = AUDIT_NOT_RECORDED;
+	}
+}
+
 function parseErrorItems(raw: string): KonectyErrorItem[] | null {
 	try {
 		const body = JSON.parse(raw) as { errors?: KonectyErrorItem[] };
@@ -88,6 +111,17 @@ export function errorItemsFromResponseBody(status: number, statusText: string, r
 	return [{ message: `${status} - ${statusText}` }];
 }
 
+/** O erro que os métodos que lançam usam: só a auditoria não gravada tem classe própria; o resto segue com o status. */
+export function errorFromResponseBody(status: number, statusText: string, raw: string): Error {
+	const refusal = parseErrorItems(raw)?.find(error => error?.code === AUDIT_NOT_RECORDED);
+	return refusal != null ? new KonectyAuditNotRecordedError(refusal.message) : new Error(`${status} - ${statusText}`);
+}
+
+/** Os `errors` dos métodos que devolvem a falha em vez de lançar: a auditoria não gravada leva o `code`; o resto segue em texto. */
+export function errorsReturned(error: unknown): string[] | KonectyErrorItem[] {
+	return error instanceof KonectyAuditNotRecordedError ? [{ message: error.message, code: error.code }] : [(error as Error).message];
+}
+
 /**
  * Códigos que o SDK promove a exceção própria. A tabela existe para que um
  * código novo seja UMA linha aqui em vez de mais um `if` no meio do fluxo — e
@@ -98,6 +132,7 @@ export function errorItemsFromResponseBody(status: number, statusText: string, r
  * do servidor preservada.
  */
 const ERROR_BY_CODE: Record<string, new (message?: string) => Error> = {
+	[AUDIT_NOT_RECORDED]: KonectyAuditNotRecordedError,
 	[SORT_ABOVE_MAX_PAGE_SIZE]: KonectySortLimitError,
 	[WITHIN_RADIUS_INVALID_VALUE]: KonectyWithinRadiusValueError,
 	[WITHIN_RADIUS_CENTER_UNRESOLVED]: KonectyWithinRadiusCenterError,

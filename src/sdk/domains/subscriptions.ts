@@ -1,6 +1,7 @@
 import fetch from 'isomorphic-fetch';
 
 import logger from '../../lib/logger';
+import { errorFromResponseBody } from '../errors';
 
 export type SubscriptionsClientOptions = {
 	endpoint: string;
@@ -21,7 +22,7 @@ async function request<T>(
 	if (res.status >= 400) {
 		const errBody = await res.text();
 		logger.error(`${res.status} ${res.statusText}`, { url, body: errBody });
-		throw new Error(`${res.status} - ${res.statusText}`);
+		throw errorFromResponseBody(res.status, res.statusText, errBody);
 	}
 	return res.json() as Promise<T>;
 }
