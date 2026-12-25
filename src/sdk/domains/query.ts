@@ -34,7 +34,7 @@ export async function executeQueryJson<T = object>(
 	if (res.status >= 400) {
 		const errBody = await res.text();
 		logger.error(`${res.status} ${res.statusText}`, { url, body: errBody });
-		throw new Error(`${res.status} - ${res.statusText}`);
+		throw errorFromResponseBody(res.status, res.statusText, errBody);
 	}
 	const total =
 		res.headers.get('X-Total-Count') != null
@@ -72,7 +72,7 @@ export async function executeQuerySql<T = object>(
 	if (res.status >= 400) {
 		const errBody = await res.text();
 		logger.error(`${res.status} ${res.statusText}`, { url, body: errBody });
-		throw new Error(`${res.status} - ${res.statusText}`);
+		throw errorFromResponseBody(res.status, res.statusText, errBody);
 	}
 	const total =
 		res.headers.get('X-Total-Count') != null

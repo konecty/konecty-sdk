@@ -3,6 +3,7 @@ import fetch from 'isomorphic-fetch';
 
 import { deserializeDates } from '../../utils/dateSerialization';
 import logger from '../../lib/logger';
+import { errorFromResponseBody } from '../errors';
 import type { KpiConfig, KpiResult } from '../types/query';
 import type { StreamFindParams } from './stream';
 
@@ -69,7 +70,7 @@ export async function getKpi(
 	if (response.status >= 400) {
 		const errBody = await response.text();
 		logger.error(`${response.status} ${response.statusText}`, { url, body: errBody });
-		throw new Error(`${response.status} - ${response.statusText}`);
+		throw errorFromResponseBody(response.status, response.statusText, errBody);
 	}
 
 	const body = (await response.json()) as KpiResult;
