@@ -1337,6 +1337,7 @@ export class KonectyClient {
 		}
 	}
 
+	/** O campo que o perfil não lê no módulo apontado não vem, mesmo que `T` o declare obrigatório. */
 	async lookup<T>(module: string, field: string, search: string, options?: KonectyFindParams): Promise<KonectyFindResult<T>> {
 		try {
 			const params = new URLSearchParams();
@@ -1559,6 +1560,7 @@ export { exchangeGoogleCode, getGoogleLoginUrl, getLoginOptions, impersonate, Ko
 export { CONFLICT, KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
 export type { KonectyErrorItem } from './errors';
 export { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError } from './errors';
+export { FIELD_NOT_READABLE, KonectyFieldNotReadableError } from './errors';
 /**
  * Filtro de busca por raio geográfico: `{ lat, lng, radius }` ou
  * `{ record, radius }`, raio em metros; `_distance` (metros) em cada registro e

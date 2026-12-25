@@ -184,6 +184,33 @@ significa "sem ordenação" e não é recusado.
 
 Equivalente Python: `KonectySortLimitError` em `KonectySdkPython.lib.exceptions`.
 
+### Campo que o perfil não lê
+
+O campo que o perfil não lê não vem na resposta, sem erro, também em `lookup`, em parte de um campo (`contact.name`) e em
+`getHistory`. O `lookup` segue a permissão no módulo apontado: trate como opcional todo campo do resultado além do `_id`,
+mesmo onde o tipo o declara obrigatório.
+
+A recusa do filtro ou da ordenação por um campo desses traz o código `FIELD_NOT_READABLE`. Nenhum registro
+volta, e a mensagem nomeia os campos: tire-os do pedido.
+
+| Método | Como a recusa chega |
+| --- | --- |
+| `KonectyModule.find`, `findOne`, `findStream`, `streamCount`, `getKpi`, `getGraph`, `exportList`, `executeQueryJson`, `executeQuerySql` | lança `KonectyFieldNotReadableError`, com `.code` |
+| `KonectyClient.find` | `{ success: false, errors }`, com o código em `errors[0].code` |
+| `lookup`, `getPivot` | o mesmo envelope, em HTTP 200 |
+| `runPivotJob` | lança `PivotJobError`, com `code` `internal` e a mensagem do servidor |
+
+`getKpi`, `getGraph`, `getPivot`, `exportList`, `executeQueryJson` e `executeQuerySql` lançam também os outros erros com
+classe própria (`KonectySortLimitError`, os de `within_radius`). As demais falhas seguem com o status na mensagem. Quem
+comparava a mensagem `400 - Bad Request` desses códigos passa a comparar o `code`.
+
+Equivalente Python: `KonectyFieldNotReadableError` em `KonectySdkPython.lib.exceptions`.
+
+### Chave que o módulo não tem, na criação
+
+Em servidor recente, `create` recusa a chave com ponto (`'agency._id'`): devolve `errors[0].code` igual a `VALIDATION_ERROR`. Mande o objeto
+(`agency: { _id }`).
+
 ### Busca sem contagem total (`getTotal: false`)
 
 Por padrão o Konecty conta quantos registros batem com o filtro e devolve o

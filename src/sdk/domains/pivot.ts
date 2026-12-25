@@ -2,6 +2,7 @@ import get from 'lodash/get';
 import fetch from 'isomorphic-fetch';
 
 import logger from '../../lib/logger';
+import { errorFromResponseBody } from '../errors';
 import type { PivotConfig } from '../types/pivot';
 import type { StreamFindParams } from './stream';
 
@@ -51,7 +52,7 @@ export async function getPivot<T = unknown>(
 	if (res.status >= 400) {
 		const errBody = await res.text();
 		logger.error(`${res.status} ${res.statusText}`, { url, body: errBody });
-		throw new Error(`${res.status} - ${res.statusText}`);
+		throw errorFromResponseBody(res.status, res.statusText, errBody);
 	}
 	return res.json() as Promise<T>;
 }

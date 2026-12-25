@@ -2,6 +2,7 @@ import get from 'lodash/get';
 import fetch from 'isomorphic-fetch';
 
 import logger from '../../lib/logger';
+import { errorFromResponseBody } from '../errors';
 import type { StreamFindParams } from './stream';
 
 export type ExportClientOptions = {
@@ -65,7 +66,7 @@ export async function exportList(
 	if (response.status >= 400) {
 		const errBody = await response.text();
 		logger.error(`${response.status} ${response.statusText}`, { url, body: errBody });
-		throw new Error(`${response.status} - ${response.statusText}`);
+		throw errorFromResponseBody(response.status, response.statusText, errBody);
 	}
 
 	return response.arrayBuffer();
