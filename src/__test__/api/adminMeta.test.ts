@@ -345,6 +345,22 @@ describe('Konecty Admin Meta', () => {
 			expect(result.success).to.equal(true);
 			expect(result.success === true && result.data).to.deep.equal([]);
 		});
+		// Equivalent Python test: tests/test_admin.py::test_list_meta_history_returns_module_and_baseline
+		it('Should return the module of a bulk apply and the baseline entry as the server sends them', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			const entries = [
+				{ metaId: 'DemoItem', version: 2, snapshot: { _id: 'DemoItem', scriptAfterSave: 'B' }, operation: 'update', changedBy: 'sa-1', changedAt: '2026-12-21T19:41:16.000Z', via: 'rest:document', module: { name: 'modulo-demo', version: '1.1.0' } },
+				{ metaId: 'DemoItem', version: 1, snapshot: { _id: 'DemoItem', scriptAfterSave: 'A' }, operation: 'baseline', changedBy: 'sa-1', changedAt: '2026-12-21T19:41:16.000Z', via: 'rest:document' },
+			];
+
+			server.use(rest.get(`${ENDPOINT}/api/admin/meta/:metaId/history`, (req, res, ctx) => res(ctx.status(200), ctx.json({ success: true, data: entries }))));
+
+			const result = await konecty.listMetaHistory('DemoItem');
+
+			expect(result.success === true && result.data).to.deep.equal(entries);
+			expect(result.success === true && result.data[0].module).to.deep.equal({ name: 'modulo-demo', version: '1.1.0' });
+			expect(result.success === true && result.data[1].operation).to.equal('baseline');
+		});
 	});
 
 	describe('rollbackMeta', () => {
