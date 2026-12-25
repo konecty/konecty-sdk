@@ -77,6 +77,8 @@ export type LoginOptions = {
 	authCookieSuffix?: string;
 	/** O servidor grava o cookie de sessão com `HttpOnly`. Ausente em servidor que não conhece a opção. */
 	authCookieHttpOnly?: boolean;
+	/** `Namespace.trackUserGeolocation`: o login sem `geolocation` é recusado. Ausente em servidor que não informa. */
+	geolocationRequired?: boolean;
 };
 
 /**
