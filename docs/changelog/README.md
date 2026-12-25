@@ -20,6 +20,7 @@ Conforme as regras de documentação do projeto, alterações relevantes podem s
 ### Entradas datadas
 
 - [2026-12-24_conferencia-de-conflito-no-update.md](2026-12-24_conferencia-de-conflito-no-update.md) — `checkUpdatedAt` no `update`.
+- [2026-12-24_versao-na-gravacao-de-metadado.md](2026-12-24_versao-na-gravacao-de-metadado.md) — `expectedVersion` em `upsertMeta` e `version` em `readMeta`.
 - [2025-03-13_documentacao-completa-sdk.md](2025-03-13_documentacao-completa-sdk.md) — Criação da documentação em docs/ e mapeamento SDK ↔ CRM.
 - [2025-03-13_find-stream-stream-count.md](2025-03-13_find-stream-stream-count.md) — findStream e streamCount no KonectyClient; utils ndjson e dateSerialization; domínio stream.
 - [2025-03-13_download-file-image.md](2025-03-13_download-file-image.md) — downloadFile e downloadImage no KonectyClient; domínio fileDownload.

@@ -18,7 +18,8 @@ export type AdminMetaClientOptions = {
 	accessKey?: string;
 };
 
-export type AdminError = SharedError;
+/** `recordId` vem no `CONFLICT`: o `_id` do metadado que mudou. */
+export type AdminError = SharedError & { recordId?: string };
 
 /** `409` — o deployment carrega metadados de um diretório (`METADATA_DIR`); nada é gravável. */
 export const META_ADMIN_CONFIG_READ_ONLY_CODE = 'meta-admin-config-read-only';
@@ -88,10 +89,21 @@ export type ListHistoryOptions = {
 	offset?: number;
 };
 
+export type UpsertMetaOptions = {
+	/**
+	 * A versão que você leu (`version` de `readMeta`, ou `data.version` da gravação anterior). Se o metadado mudou
+	 * depois dela, nada é gravado e a resposta é `409` com `code: 'CONFLICT'`. Ausente, a última gravação vence.
+	 *
+	 * Um servidor anterior **ignora** o campo sem avisar: confira `admin.meta.upsert.expectedVersion` em `GET /rest/features`.
+	 */
+	expectedVersion?: number;
+};
+
 type Envelope<T> = { success: true; data: T } | { success: false; errors: AdminError[] };
 
 export type ListMetaDocumentsResult = Envelope<MetaDocumentSummary[]>;
-export type ReadMetaResult = Envelope<Record<string, unknown>>;
+/** `version` é a do histórico (`0` sem histórico). Ausente com `METADATA_DIR` e em servidor anterior ao contrato. */
+export type ReadMetaResult = { success: true; data: Record<string, unknown>; version?: number } | { success: false; errors: AdminError[] };
 export type UpsertMetaCallResult = Envelope<UpsertMetaResult>;
 export type DeleteMetaCallResult = Envelope<DeleteMetaResult>;
 export type ListMetaHistoryResult = Envelope<MetaHistoryEntry[]>;
@@ -154,11 +166,18 @@ export async function readMeta(opts: AdminMetaClientOptions, document: string): 
  *
  * Campo de hook que o `body` **omite** é preservado do metadado já gravado, e volta nomeado em
  * `data.preservedHooks`; para remover um hook, envie `null` naquele campo. Escrita idêntica ao
- * estado atual não versiona (`versioned: false`).
+ * estado atual não versiona (`versioned: false`). Com `expectedVersion`, recusa com `CONFLICT` se o metadado mudou.
  */
-export async function upsertMeta(opts: AdminMetaClientOptions, document: string, type: string, body: Record<string, unknown>): Promise<UpsertMetaCallResult> {
+export async function upsertMeta(
+	opts: AdminMetaClientOptions,
+	document: string,
+	type: string,
+	body: Record<string, unknown>,
+	{ expectedVersion }: UpsertMetaOptions = {},
+): Promise<UpsertMetaCallResult> {
 	const { url } = base(opts);
-	return request<UpsertMetaCallResult>(`${url}/api/admin/meta/${pathSegment(document)}/${pathSegment(type)}`, {
+	const query = expectedVersion === undefined ? '' : `?expectedVersion=${encodeURIComponent(expectedVersion)}`;
+	return request<UpsertMetaCallResult>(`${url}/api/admin/meta/${pathSegment(document)}/${pathSegment(type)}${query}`, {
 		method: 'PUT',
 		headers: jsonHeaders(opts),
 		body: JSON.stringify(body),

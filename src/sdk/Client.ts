@@ -1036,9 +1036,17 @@ export class KonectyClient {
 	 *
 	 * Campo de hook que o `body` omite é **preservado** do metadado já gravado e volta nomeado em
 	 * `data.preservedHooks`; para remover um hook, envie `null` naquele campo.
+	 *
+	 * Com `options.expectedVersion` (a `version` de `readMeta`), nada é gravado se o metadado mudou depois dela: a
+	 * resposta traz `code: 'CONFLICT'` e o `recordId`. Sem ela, a última gravação vence.
 	 */
-	async upsertMeta(document: string, type: string, body: Record<string, unknown>): Promise<adminMetaDomain.UpsertMetaCallResult> {
-		return adminMetaDomain.upsertMeta({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, type, body);
+	async upsertMeta(
+		document: string,
+		type: string,
+		body: Record<string, unknown>,
+		options?: adminMetaDomain.UpsertMetaOptions,
+	): Promise<adminMetaDomain.UpsertMetaCallResult> {
+		return adminMetaDomain.upsertMeta({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, type, body, options);
 	}
 
 	/**
