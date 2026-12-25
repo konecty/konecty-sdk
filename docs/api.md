@@ -395,6 +395,13 @@ Nenhum destes métodos lança em 4xx/5xx: o corpo de resposta do CRM já é um `
 
 - **checkAccess({ userId, document, recordId, fields? })** — POST /api/access/check. Pergunta se outra pessoa pode ler e alterar um registro. Retorna `{ success: true, data: { canRead, canUpdate } }`. **Para autorizar uma ação, exija os dois valores e mande os `fields` dela**: um perfil pode alterar um registro que não lê, e sem `fields` o `canUpdate` só diz que há algum campo alterável. `success: false` é erro, não "não pode": 400, 401, 403, 404 (o registro não existe ou a conta não o lê) ou 500. A conta é criada com `createServiceAccount(name, username, accessMap, { capabilities: ['checkAccess'] })`.
 
+## Eventos das regras `events[]` (fila e webhook)
+
+`parseKonectyEvent(raw)`, de `@konecty/sdk/events`, lê a mensagem que o Konecty manda à fila ou ao webhook (texto JSON,
+`Buffer`/`Uint8Array` ou objeto) e devolve um `KonectyEvent`. Não faz requisição. `eventId` é o mesmo em todas as regras
+que a mesma mudança dispara e no reenvio: use-o para descartar repetidos. Mensagem anterior ao envelope traz `eventId`,
+`occurredAt`, `tenant`, `actor` e `schemaVersion` em `null`. O que não é evento lança `Not a Konecty event: …`.
+
 ## FilesManager
 
 A classe FilesManager realiza upload e exclusão de arquivos. O reordenamento (reorder) é feito em memória no SDK; para persistir a nova ordem é necessário enviar os dados do registro ao CRM (update). Detalhes de uso em [FilesManager.md](FilesManager.md).
