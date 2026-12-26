@@ -18,7 +18,7 @@ O KonectyClient mantém um objeto estático `defaults`; propriedades passadas no
 - **Envio do token**: em todas as requisições ao CRM (exceto login), o SDK envia o header `Authorization` com o valor de `accessKey`. O CRM aceita o token no header Authorization ou no cookie `authTokenId` / `_authTokenId`.
 - **Login**: o método login envia user e senha (hash MD5 e SHA256 no body) para POST /rest/auth/login. A resposta inclui `authId`; em caso de sucesso o SDK atribui esse valor a `accessKey` e, no browser, pode definir o cookie `_authTokenId` (a menos que disableSetCookie seja true). Payload pode incluir geolocation, resolution, source; em browser, geolocation é obtido automaticamente quando não informado.
 - **Logout**: GET /rest/auth/logout com credentials include (cookies). No browser o SDK remove o cookie `_authTokenId`.
-- **Validação de sessão**: o método info(token?) permite verificar se um token é válido. Se token não for passado, no browser o SDK usa o cookie `_authTokenId`. O CRM responde com logged e dados do usuário; em caso de sucesso o SDK atualiza `accessKey` e opcionalmente o cookie.
+- **Validação de sessão**: o método info(token?) permite verificar se um token é válido. Se token não for passado, no browser o SDK usa o cookie `_authTokenId`. O CRM responde com logged e dados do usuário; em caso de sucesso o SDK atualiza `accessKey` e opcionalmente o cookie. `logged: false` sem `errors` é "não há sessão"; com `errors`, não deu para saber (servidor em falha, gateway, rede), e a sessão pode seguir viva: não apague o cookie.
 
 Para integrações server-side ou quando o token é obtido por outro meio, basta definir `endpoint` e `accessKey` nas opções do cliente.
 

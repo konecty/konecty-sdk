@@ -26,6 +26,10 @@ da resposta da troca, que deve ser feita no servidor do app.
 | `exchangeGoogleCode` | `exchangeGoogleCode(code: string, extraData?: GoogleSessionExtraData): Promise<GoogleSession>` | Troca o código pelo `{ authId, user }` e adota o `authId` no cliente.        |
 | `getLoginOptions`    | `getLoginOptions(): Promise<LoginOptions>`                                                     | Flags de login habilitadas no servidor, incluindo `googleEnabled`.           |
 
+Com `Namespace.authCookieHttpOnly` no Konecty, `login`, `exchangeGoogleCode` e `info` recebem
+`authCookieHttpOnly: true` e, no navegador, não gravam o `_authTokenId`: o servidor já o gravou com `HttpOnly`.
+Um app em outra origem fica sem cookie nenhum e perde a sessão na recarga.
+
 ```ts
 import { KonectyClient } from '@konecty/sdk/Client';
 import crypto from 'crypto';

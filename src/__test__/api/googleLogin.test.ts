@@ -284,5 +284,22 @@ describe('Konecty Google Login', () => {
 			});
 			expect(options.googleEnabled).to.be.true;
 		});
+
+		it('Should expose geolocationRequired, and leave it undefined on a server that does not send it', async () => {
+			// Arrange
+			const konecty = new KonectyClient({ endpoint: ENDPOINT });
+			const answer = (body: object) =>
+				server.use(rest.get(`${ENDPOINT}/api/auth/login-options`, (req, res, ctx) => res.once(ctx.status(200), ctx.json(body))));
+
+			// Act
+			answer({ passwordEnabled: true, geolocationRequired: true });
+			const required: boolean | undefined = (await konecty.getLoginOptions()).geolocationRequired;
+			answer({ passwordEnabled: true });
+			const unknown: boolean | undefined = (await konecty.getLoginOptions()).geolocationRequired;
+
+			// Assert
+			expect(required).to.be.true;
+			expect(unknown).to.be.undefined;
+		});
 	});
 });

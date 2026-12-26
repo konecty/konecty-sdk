@@ -1,6 +1,6 @@
 export type KonectyError = {
 	message: string;
-	code?: number;
+	code?: number | string;
 };
 
 export type KonectyResult<T = unknown> = KonectyResultSuccess<T> | KonectyResultError;

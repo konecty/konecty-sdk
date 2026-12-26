@@ -144,6 +144,46 @@ describe('Konecty Admin Meta', () => {
 			expect(result.success === true && result.data.versioned).to.equal(true);
 		});
 
+		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_sends_the_version_read
+		it('Should send the version that readMeta returned, and nothing when it is not given', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			const urls: string[] = [];
+
+			server.use(
+				rest.get(`${ENDPOINT}/api/admin/meta/:document`, (req, res, ctx) =>
+					res(ctx.status(200), ctx.json({ success: true, data: { _id: 'Contact', type: 'document' }, version: 7 })),
+				),
+				rest.put(`${ENDPOINT}/api/admin/meta/:document/:type`, (req, res, ctx) => {
+					urls.push(req.url.toString());
+					return res(ctx.status(200), ctx.json({ success: true, data: { version: 8 } }));
+				}),
+			);
+
+			const read = await konecty.readMeta('Contact');
+			await konecty.upsertMeta('Contact', 'document', {}, { expectedVersion: read.success ? read.version : undefined });
+			await konecty.upsertMeta('Contact', 'document', {}, { expectedVersion: 0 });
+			await konecty.upsertMeta('Contact', 'document', {});
+
+			// Os mesmos bytes do SDK Python.
+			expect(urls).to.deep.equal([
+				`${ENDPOINT}/api/admin/meta/Contact/document?expectedVersion=7`,
+				`${ENDPOINT}/api/admin/meta/Contact/document?expectedVersion=0`,
+				`${ENDPOINT}/api/admin/meta/Contact/document`,
+			]);
+		});
+
+		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_surfaces_the_version_conflict
+		it('Should surface the 409 CONFLICT with the recordId', async () => {
+			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });
+			const errors = [{ message: 'Meta Contact was changed after version 7', code: 'CONFLICT', recordId: 'Contact' }];
+
+			server.use(rest.put(`${ENDPOINT}/api/admin/meta/:document/:type`, (req, res, ctx) => res(ctx.status(409), ctx.json({ success: false, errors }))));
+
+			const result = await konecty.upsertMeta('Contact', 'document', {}, { expectedVersion: 7 });
+
+			expect(result).to.deep.equal({ success: false, errors });
+		});
+
 		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_reports_no_version_when_content_is_identical
 		it('Should report versioned=false when the content is identical to the current state', async () => {
 			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-admin-auth-id' });

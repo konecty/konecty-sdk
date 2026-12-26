@@ -53,6 +53,8 @@ export type GoogleSessionExtraData = {
 export type GoogleSession = {
 	authId: string;
 	user: GoogleSessionUser;
+	/** `true` com `Namespace.authCookieHttpOnly`: o servidor já gravou o cookie com `HttpOnly`, e nada no navegador deve gravar outro. */
+	authCookieHttpOnly?: boolean;
 };
 
 export type GoogleSessionResponse = {
@@ -60,6 +62,7 @@ export type GoogleSessionResponse = {
 	logged?: boolean;
 	authId?: string;
 	user?: GoogleSessionUser;
+	authCookieHttpOnly?: boolean;
 	errors?: Array<{ message: string; code: GoogleSessionErrorCode | string }>;
 };
 
@@ -70,6 +73,12 @@ export type LoginOptions = {
 	webauthnEnabled: boolean;
 	webauthnRequired: boolean;
 	googleEnabled: boolean;
+	/** Sufixo de `_authTokenId` e `_authTokenNs` nesta instalação; vazio sem `Namespace.authCookieSuffix`. */
+	authCookieSuffix?: string;
+	/** O servidor grava o cookie de sessão com `HttpOnly`. Ausente em servidor que não conhece a opção. */
+	authCookieHttpOnly?: boolean;
+	/** `Namespace.trackUserGeolocation`: o login sem `geolocation` é recusado. Ausente em servidor que não informa. */
+	geolocationRequired?: boolean;
 };
 
 /**
@@ -142,7 +151,7 @@ export async function exchangeGoogleCode(
 		throw new KonectyGoogleSessionError(toGoogleSessionErrorCode(body), message);
 	}
 
-	return { authId: body.authId, user: body.user };
+	return { authId: body.authId, user: body.user, ...(body.authCookieHttpOnly === true && { authCookieHttpOnly: true }) };
 }
 
 /**

@@ -5,7 +5,7 @@ import Cookies from 'js-cookie';
 import get from 'lodash/get';
 import qs from 'qs';
 
-import { errorItemsFromResponseBody, KonectyErrorItem } from './errors';
+import { errorFromResponseBody, errorItemsFromResponseBody, errorsReturned, KonectyErrorItem } from './errors';
 import { UserGroupType } from './User';
 
 import { PickFromPath, UnionToIntersection } from '@konecty/sdk/TypeUtils';
@@ -19,6 +19,7 @@ import * as adminMetaBulkDomain from './domains/adminMetaBulk';
 import * as adminServiceAccountsDomain from './domains/adminServiceAccounts';
 import * as authDomain from './domains/auth';
 import * as changeUserDomain from './domains/changeUser';
+import * as checkAccessDomain from './domains/checkAccess';
 import * as commentsDomain from './domains/comments';
 import * as credentialsDomain from './domains/credentials';
 import * as dreamReportDomain from './domains/dreamReport';
@@ -111,11 +112,15 @@ export type KonectyLoginResult = {
 	user?: UnionToIntersection<
 		PickFromPath<User, 'access' | 'admin' | 'email' | 'group' | 'locale' | 'login' | 'name' | 'role' | '_id'>
 	>;
+	/** `true` com `Namespace.authCookieHttpOnly`: o servidor já gravou o cookie com `HttpOnly`, e nada no navegador deve gravar outro. */
+	authCookieHttpOnly?: boolean;
 	errors?: string[];
 };
 
 export type KonectyUserInfo = {
 	logged: boolean;
+	/** `true` com `Namespace.authCookieHttpOnly`: o servidor já gravou o cookie com `HttpOnly`, e nada no navegador deve gravar outro. */
+	authCookieHttpOnly?: boolean;
 	// `redirectURL` é a página para onde levar o usuário ao abrir a interface; `null`
 	// quando a ficha não define uma (konecty/Konecty, `src/imports/auth/info/index.ts`).
 	user?: User & {
@@ -125,7 +130,11 @@ export type KonectyUserInfo = {
 		impersonatedBy?: { _id: string; name?: string };
 		impersonationExpiresAt?: string;
 	};
-	errors?: string[];
+	/**
+	 * Com `logged: false`, diz que não deu para saber da sessão (servidor em falha, gateway, rede): ela pode seguir viva,
+	 * então não apague cookie. Sem `errors`, não há sessão.
+	 */
+	errors?: string[] | KonectyErrorItem[];
 };
 
 export type KonectyNextOnQueueResult = {
@@ -147,6 +156,8 @@ export type KonectyNextOnQueueResult = {
 	};
 	errors?: queueDomain.NextOnQueueResponse['errors'];
 };
+export type KonectyUpdateOptions = { checkUpdatedAt?: boolean };
+
 export class KonectyClient {
 	static defaults: KonectyClientOptions = {};
 	#options: KonectyClientOptions;
@@ -218,7 +229,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates(data)),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -228,15 +239,21 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
 
+	/**
+	 * Por padrão a última gravação vence, mesmo com `_updatedAt` antigo. Com `checkUpdatedAt: true`, se algum registro
+	 * mudou depois do `_updatedAt` enviado, nada é gravado e `errors` traz `code: CONFLICT` e o `recordId` de cada um.
+	 * Servidor sem `data.update.checkUpdatedAt` em `GET /rest/features` ignora a opção.
+	 */
 	async update<T = KonectyDocument>(
 		module: string,
 		data: object,
 		ids: object[],
+		options: KonectyUpdateOptions = {},
 	): Promise<KonectyFindResult<T & KonectyDocument>> {
 		try {
 			const result = await fetch(`${this.#options.endpoint}/rest/data/${module}`, {
@@ -245,10 +262,10 @@ export class KonectyClient {
 					Authorization: this.#options.accessKey ?? '',
 					'Content-Type': 'application/json',
 				},
-				body: JSON.stringify(serializeDates({ ids, data })),
+				body: JSON.stringify(serializeDates({ ids, data, ...(options.checkUpdatedAt && { checkUpdatedAt: true }) })),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -258,7 +275,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -274,7 +291,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates({ ids })),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -284,7 +301,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -806,7 +823,7 @@ export class KonectyClient {
 			if (body.success) {
 				this.#options.accessKey = body.authId;
 
-				if (isBrowser && extraData?.disableSetCookie !== true) {
+				if (isBrowser && extraData?.disableSetCookie !== true && body.authCookieHttpOnly !== true) {
 					Cookies.set('_authTokenId', body.authId as string);
 				}
 			}
@@ -843,7 +860,7 @@ export class KonectyClient {
 
 		this.#options.accessKey = session.authId;
 
-		if (isBrowser) {
+		if (isBrowser && session.authCookieHttpOnly !== true) {
 			Cookies.set('_authTokenId', session.authId);
 		}
 
@@ -954,6 +971,15 @@ export class KonectyClient {
 	}
 
 	/**
+	 * POST /api/access/check — pergunta se outra pessoa pode ler e alterar um registro (`access.check` em
+	 * `docs/features.json`). Exige o PAT de uma service account com a capacidade `checkAccess`. Para autorizar uma ação,
+	 * exija `canRead` e `canUpdate` e mande os `fields` dela. Par do `check_access` no SDK Python.
+	 */
+	async checkAccess(question: checkAccessDomain.CheckAccessQuestion): Promise<checkAccessDomain.CheckAccessResult> {
+		return checkAccessDomain.checkAccess({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, question);
+	}
+
+	/**
 	 * GET /api/admin/pats — lists every Personal Access Token and legacy
 	 * perpetual token across the namespace (`admin.listAllPats` in
 	 * `docs/features.json`). Requires an admin session.
@@ -1010,12 +1036,12 @@ export class KonectyClient {
 	async createServiceAccount(
 		name: string,
 		username: string,
-		accessMap?: Record<string, adminServiceAccountsDomain.AccessLevel>,
-		options: { capabilities?: adminServiceAccountsDomain.ServiceAccountCapability[] } = {},
+		accessMap?: Record<string, adminServiceAccountsDomain.AccessGrant>,
+		options: { capabilities?: adminServiceAccountsDomain.ServiceAccountCapability[]; group?: { _id: string } } = {},
 	): Promise<adminServiceAccountsDomain.CreateServiceAccountResult> {
 		return adminServiceAccountsDomain.createServiceAccount(
 			{ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey },
-			{ name, username, accessMap, capabilities: options.capabilities },
+			{ name, username, accessMap, capabilities: options.capabilities, group: options.group },
 		);
 	}
 
@@ -1054,9 +1080,17 @@ export class KonectyClient {
 	 *
 	 * Campo de hook que o `body` omite é **preservado** do metadado já gravado e volta nomeado em
 	 * `data.preservedHooks`; para remover um hook, envie `null` naquele campo.
+	 *
+	 * Com `options.expectedVersion` (a `version` de `readMeta`), nada é gravado se o metadado mudou depois dela: a
+	 * resposta traz `code: 'CONFLICT'` e o `recordId`. Sem ela, a última gravação vence.
 	 */
-	async upsertMeta(document: string, type: string, body: Record<string, unknown>): Promise<adminMetaDomain.UpsertMetaCallResult> {
-		return adminMetaDomain.upsertMeta({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, type, body);
+	async upsertMeta(
+		document: string,
+		type: string,
+		body: Record<string, unknown>,
+		options?: adminMetaDomain.UpsertMetaOptions,
+	): Promise<adminMetaDomain.UpsertMetaCallResult> {
+		return adminMetaDomain.upsertMeta({ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey }, document, type, body, options);
 	}
 
 	/**
@@ -1099,7 +1133,7 @@ export class KonectyClient {
 	 */
 	async updateServiceAccountAccess(
 		id: string,
-		accessMap: Record<string, adminServiceAccountsDomain.AccessLevel>,
+		accessMap: Record<string, adminServiceAccountsDomain.AccessGrant>,
 	): Promise<adminServiceAccountsDomain.UpdateServiceAccountAccessResult> {
 		return adminServiceAccountsDomain.updateServiceAccountAccess(
 			{ endpoint: this.#options.endpoint!, accessKey: this.#options.accessKey },
@@ -1315,8 +1349,13 @@ export class KonectyClient {
 				},
 			});
 
-			if (result.status >= 400) {
+			if (result.status === 401) {
 				return { logged: false };
+			}
+
+			// Qualquer outro erro não diz nada sobre a sessão, que pode seguir viva: `errors` avisa (konecty/Konecty#6715).
+			if (result.status >= 400) {
+				return { logged: false, errors: errorItemsFromResponseBody(result.status, result.statusText, await result.text()) };
 			}
 
 			const body = (await result.json()) as KonectyUserInfo;
@@ -1327,7 +1366,7 @@ export class KonectyClient {
 			if (body.logged && userToken != null) {
 				this.#options.accessKey = userToken;
 
-				if (isBrowser && disableSetCookie !== true) {
+				if (isBrowser && disableSetCookie !== true && body.authCookieHttpOnly !== true) {
 					Cookies.set('_authTokenId', userToken);
 				}
 			}
@@ -1537,7 +1576,7 @@ export class KonectyClient {
 				body: JSON.stringify(serializeDates(payload)),
 			});
 			if (result.status >= 400) {
-				throw new Error(`${result.status} - ${result.statusText}`);
+				throw errorFromResponseBody(result.status, result.statusText, await result.text());
 			}
 
 			const body = await result.json();
@@ -1547,7 +1586,7 @@ export class KonectyClient {
 			logger.error(err);
 			return {
 				success: false,
-				errors: [(err as Error).message],
+				errors: errorsReturned(err),
 			};
 		}
 	}
@@ -1561,8 +1600,9 @@ export type { KpiConfig, KpiResult } from './types/query';
  * (domain, expiry) would otherwise end up with two cookies of the same name.
  */
 export { exchangeGoogleCode, getGoogleLoginUrl, getLoginOptions, impersonate, KonectyGoogleSessionError, KonectyImpersonateError } from './domains/auth';
-export { KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
+export { CONFLICT, KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
 export type { KonectyErrorItem } from './errors';
+export { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError } from './errors';
 /**
  * Filtro de busca por raio geográfico: `{ lat, lng, radius }` ou
  * `{ record, radius }`, raio em metros; `_distance` (metros) em cada registro e
@@ -1642,6 +1682,7 @@ export type {
 	UpdateServiceAccountAccessBody,
 	UpdateServiceAccountAccessResult,
 } from './domains/adminServiceAccounts';
+export type { CheckAccessData, CheckAccessQuestion, CheckAccessResult } from './domains/checkAccess';
 export { QUEUE_NO_ELIGIBLE_USER } from './domains/queue';
 export type { NextOnQueueOptions, NextOnQueueResponse, QueueStatus } from './domains/queue';
 export { PivotJobError } from './domains/pivotJobs';

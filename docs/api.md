@@ -106,6 +106,7 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | listServiceAccounts | GET | /api/admin/service-accounts |
 | updateServiceAccountAccess | PUT | /api/admin/service-accounts/:id/access |
 | createServiceAccountPat | POST | /api/admin/service-accounts/:id/pats |
+| checkAccess | POST | /api/access/check |
 
 Parâmetros: find usa query string com filter, sort, limit, start, fields (serializados em JSON) e, opcionalmente, getTotal=false (ver "Busca sem contagem total" abaixo). findStream usa os mesmos parâmetros de find mais includeTotal (opcional); a resposta é NDJSON (uma linha JSON por registro); quando includeTotal é true, o total vem no header X-Total-Count. streamCount usa filter e opcionalmente displayName, displayType, sort, withDetailFields; retorna JSON com success e total. create envia o documento no body em JSON. update envia body com ids e data. delete envia body com ids. lookup usa query com search e opções de filtro/paginação. login envia user, password (hash MD5 e SHA256), geolocation e outros campos em application/x-www-form-urlencoded.
 
@@ -133,12 +134,29 @@ A classe base KonectyModule (e as subclasses UserModule, RoleModule, GroupModule
 - **getHistory**: getHistory do client → GET /rest/data/:document/:dataId/history.
 - **validate**: apenas local (validação de campos obrigatórios), não chama o CRM.
 - **create**: create do client → POST /rest/data/:document.
-- **update**: update do client → PUT /rest/data/:document.
+- **update**: update do client → PUT /rest/data/:document. Aceita `{ checkUpdatedAt: true }` como terceiro argumento (ver "Conferência de conflito no update").
 - **delete**: delete do client → DELETE /rest/data/:document.
 - **lookup**: lookup do client → GET /rest/data/:document/lookup/:field.
 - **filesManager**: retorna uma instância de FilesManager configurada para o módulo; não faz chamada direta.
 
 O nome do documento usado nas rotas é o `name` do ModuleConfig (ex.: User, Role, Group).
+
+### Conferência de conflito no update
+
+Por padrão a última gravação vence: um `_updatedAt` antigo grava por cima do que outra pessoa gravou. Para recusar a
+gravação quando o registro mudou depois da leitura, peça a conferência:
+
+```ts
+import { CONFLICT } from '@konecty/sdk';
+
+const result = await client.update('Product', { credits: 9 }, [{ _id, _updatedAt }], { checkUpdatedAt: true });
+const changed = result.errors?.filter(error => typeof error !== 'string' && error.code === CONFLICT); // cada um com recordId
+```
+
+- Um conflito e **nenhum** registro do pedido é gravado. Leia de novo e refaça a mudança sobre o valor atual.
+- Para encadear, use o `_updatedAt` que volta em `data`.
+- `code: INTERNAL_ERROR` e falha sem `code`, como a de rede, não dizem se a gravação aconteceu: leia o registro antes de repetir.
+- Exige um Konecty com `data.update.checkUpdatedAt` em `GET /rest/features`. O anterior ignora a opção.
 
 ### Ordenação acima de 1000 registros
 
@@ -376,10 +394,19 @@ Nenhum destes métodos lança em 4xx/5xx: o corpo de resposta do CRM já é um `
 - **listAllPats()** — GET /api/admin/pats. Retorna `{ success: true, data: { pats: PatSummary[], legacyTokens: LegacyTokenSummary[] } }` — todos os PATs e tokens perpétuos legados (`services.resume.loginTokens` sem `when`) do namespace. `LegacyTokenSummary` carrega um `fingerprint` estável, nunca o token em claro.
 - **revokeUserPat(userId, patId)** — DELETE /api/admin/pats/:userId/:patId. Revoga o PAT de qualquer usuário. Chamado de `revokeUserPat` — não `revokePat` — porque esse nome já é o do método self-service acima, que opera sobre um recurso diferente (`id` escopado ao chamador, em vez de `userId` + `patId`). Nome alinhado ao `revoke_user_pat` do SDK Python.
 - **revokeLegacyToken(userId, fingerprint)** — DELETE /api/admin/legacy-tokens/:userId/:fingerprint. `fingerprint` vem de `listAllPats`.
-- **createServiceAccount(name, username, accessMap?)** — POST /api/admin/service-accounts. `accessMap` é `{ [document]: 'read' | 'readWrite' }`; documentos ausentes do mapa não têm acesso algum (o CRM aplica `{ defaults: false, ... }`). Retorna `{ success: true, data: { _id, username, role, access, mcpRoleHint? } }` — `mcpRoleHint` aparece quando o papel ainda não está no allowlist `mcpRoleIds` do Namespace (acesso REST não é afetado).
+- **createServiceAccount(name, username, accessMap?, { capabilities?, group? })** — POST /api/admin/service-accounts. `accessMap` é `{ [document]: 'read' | 'readWrite' | { profile: '<nome>' } }`, em que `profile` é um perfil de acesso do próprio módulo (`<Documento>:access:<nome>`); `group` é `{ _id }` de um Group ativo e só entra na criação; antes de mandá-lo, confira se o `GET /rest/features` traz `admin.serviceAccounts.createWithGroup`, porque um CRM anterior ignora `group` sem erro. Perfil com `changePassword` é recusado (400), também quando vem do perfil próprio do módulo por `read` ou `readWrite`; documentos ausentes do mapa não têm acesso algum (o CRM aplica `{ defaults: false, ... }`). Retorna `{ success: true, data: { _id, username, role, group?, access, mcpRoleHint? } }` — `mcpRoleHint` aparece quando o papel ainda não está no allowlist `mcpRoleIds` do Namespace (acesso REST não é afetado).
 - **listServiceAccounts()** — GET /api/admin/service-accounts. Retorna `{ success: true, data: ServiceAccountSummary[] }`, cada item com seus PATs (nunca `hashedToken`).
-- **updateServiceAccountAccess(id, accessMap)** — PUT /api/admin/service-accounts/:id/access. Substitui o `access` inteiro — um documento removido do novo `accessMap` deixa de ter acesso, não fica obsoleto.
+- **updateServiceAccountAccess(id, accessMap)** — PUT /api/admin/service-accounts/:id/access. Substitui o `access` inteiro — um documento removido do novo `accessMap` deixa de ter acesso, não fica obsoleto. Aceita `{ profile }` como na criação, mas o CRM recusa aqui o perfil que dá mais do que o `readWrite` naquele módulo (excluir, trocar o responsável, usar credencial, abrir campo que o `readWrite` fecha ou ter filtro diferente do dele numa ação que o perfil permite). Perfil que troca a senha de outra pessoa (`changePassword`) é recusado aqui como na criação, salvo o que a conta já tem naquele módulo. Erro 409: o mapa mudou durante a conferência; leia a conta de novo e repita.
 - **createServiceAccountPat(id, name, expiresAt?)** — POST /api/admin/service-accounts/:id/pats. Cunha um PAT para uma service account em nome do admin; o CRM recusa se `id` não for uma service account (admin nunca cunha PAT para um usuário humano). Retorna `{ success: true, data: { _id, token } }` (show-once).
+
+**Metadado com conferência de versão (sessão de admin):**
+
+- **readMeta(document)** — GET /api/admin/meta/:document. Retorna `{ success: true, data, version }`; `version` é a do histórico (`0` sem histórico) e não vem com `METADATA_DIR` nem de servidor anterior.
+- **upsertMeta(document, type, body, { expectedVersion? })** — PUT /api/admin/meta/:document/:type. Com `expectedVersion`, se o metadado mudou depois dessa versão nada é gravado, e `errors` traz `{ message, code: 'CONFLICT', recordId }`. Sem ela, a última gravação vence. `INTERNAL_ERROR` ou resposta perdida: leia antes de repetir, porque pode ter gravado. Um servidor anterior ignora a opção sem avisar; confira `admin.meta.upsert.expectedVersion` em `GET /rest/features`.
+
+**Service account com a capacidade `checkAccess`:**
+
+- **checkAccess({ userId, document, recordId, fields? })** — POST /api/access/check. Pergunta se outra pessoa pode ler e alterar um registro. Retorna `{ success: true, data: { canRead, canUpdate } }`. **Para autorizar uma ação, exija os dois valores e mande os `fields` dela**: um perfil pode alterar um registro que não lê, e sem `fields` o `canUpdate` só diz que há algum campo alterável. `success: false` é erro, não "não pode": 400, 401, 403, 404 (o registro não existe ou a conta não o lê) ou 500. A conta é criada com `createServiceAccount(name, username, accessMap, { capabilities: ['checkAccess'] })`.
 
 ## FilesManager
 
@@ -409,3 +436,20 @@ A lista abaixo indica funcionalidades expostas pelo CRM que o SDK atualmente **n
 - **UI/Meta**: POST/DELETE /api/document/:id; GET /api/document/rebuild-references; GET/POST/PUT/DELETE /api/dashboards e rotas de widgets; GET /api/auth/login-options, POST request-otp, verify-otp; GET /api/info/logo; GET /api/translation/:lang.
 
 Referência das rotas do CRM: repositório Konecty em `src/server/routes/rest/` e `src/server/routes/api/`.
+
+## Auditoria de conta de serviço
+
+O Konecty só faz a ação de uma conta de serviço depois de gravar a auditoria dela. Se não conseguir, responde HTTP 503 com o código `AUDIT_NOT_RECORDED`: nada foi gravado nem enviado, e o mesmo pedido pode ser repetido.
+
+- `create`, `update`, `delete`, `updateAccess` e o `FilesManager` não lançam: o código vem em `errors[0].code`.
+- Comentários, inscrições, notificações, troca de responsável, consultas salvas e jobs de pivot lançam `KonectyAuditNotRecordedError`, com `.code`.
+
+```ts
+import { AUDIT_NOT_RECORDED } from '@konecty/sdk/Client';
+
+const result = await client.create('Contact', data);
+const [error] = result.errors ?? [];
+if (typeof error === 'object' && 'code' in error && error.code === AUDIT_NOT_RECORDED) { /* tente de novo */ }
+```
+
+O SDK não repete sozinho. O servidor anuncia a regra em `GET /rest/features` como `audit.serviceAccounts.blocking`. Equivalente Python: `KonectyAuditNotRecordedError` em `KonectySdkPython.lib.exceptions`.
