@@ -1,5 +1,5 @@
 import type { SharedError } from './patShared';
-import { request } from './patShared';
+import { requestWithStatus } from './patShared';
 
 /**
  * Connector credentials (Konecty ADR-0031, Hub #6111). The server keeps the secret encrypted
@@ -51,14 +51,21 @@ export type CredentialRequest = {
 /** The provider's answer: status, the `content-type`/`location` headers plus the field's `responseHeaders` (lower case) and the body, with any secret value replaced by `[redacted]`. */
 export type CredentialProviderResponse = { status: number; headers: Record<string, string>; body: unknown };
 
-export type SetCredentialResult = { success: true; data: CredentialPresence } | { success: false; errors: CredentialError[] };
-export type RemoveCredentialResult = { success: true } | { success: false; errors: CredentialError[] };
+/**
+ * `errors[].code` is the server's, or `failed` when the answer has none: an error without a code, a body that is not
+ * JSON (a gateway's HTML in a 502/504), or no answer at all. `status` is the HTTP status, `0` when there was no answer.
+ * Mirrors `KonectyCredentialError` (`code`, `status`) in the Python SDK.
+ */
+export type CredentialFailure = { success: false; status: number; errors: CredentialError[] };
+
+export type SetCredentialResult = { success: true; data: CredentialPresence } | CredentialFailure;
+export type RemoveCredentialResult = { success: true } | CredentialFailure;
 export type RequestWithCredentialResult =
 	| { success: true; data: CredentialProviderResponse }
-	| { success: false; errors: CredentialError[] };
+	| CredentialFailure;
 export type RekeyCredentialsResult =
 	| { success: true; data: { rekeyed: number; keyId: string } }
-	| { success: false; errors: CredentialError[] };
+	| CredentialFailure;
 
 /** Error codes the credential routes answer with, in `errors[].code`. */
 export const CREDENTIAL_ERROR_CODES = [
@@ -83,6 +90,16 @@ export type CredentialErrorCode = typeof CREDENTIAL_ERROR_CODES[number];
 
 const headersOf = (opts: CredentialsClientOptions) => ({ Authorization: opts.accessKey ?? '' });
 
+async function credentialRequest<T extends { success: boolean }>(path: string, init: RequestInit): Promise<T> {
+	const { status, statusText, result } = await requestWithStatus<T>(path, init);
+	if (status > 0 && status < 400 && result.success !== false) {
+		return result;
+	}
+	const { errors } = result as { errors?: CredentialError[] };
+	const received = Array.isArray(errors) && errors.length > 0 ? errors : [{ message: `${status} - ${statusText}` }];
+	return { success: false, status, errors: received.map(error => ({ ...error, code: error.code ?? 'failed' })) } as unknown as T;
+}
+
 export const credentialPath = (document: string, recordId: string, field: string) =>
 	`/rest/data/${encodeURIComponent(document)}/${encodeURIComponent(recordId)}/credential/${encodeURIComponent(field)}`;
 
@@ -94,7 +111,7 @@ export async function setCredential(
 	field: string,
 	input: CredentialInput,
 ): Promise<SetCredentialResult> {
-	return request<SetCredentialResult>(`${opts.endpoint}${credentialPath(document, recordId, field)}`, {
+	return credentialRequest<SetCredentialResult>(`${opts.endpoint}${credentialPath(document, recordId, field)}`, {
 		method: 'PUT',
 		headers: { ...headersOf(opts), 'Content-Type': 'application/json' },
 		body: JSON.stringify(input),
@@ -108,7 +125,7 @@ export async function removeCredential(
 	recordId: string,
 	field: string,
 ): Promise<RemoveCredentialResult> {
-	return request<RemoveCredentialResult>(`${opts.endpoint}${credentialPath(document, recordId, field)}`, {
+	return credentialRequest<RemoveCredentialResult>(`${opts.endpoint}${credentialPath(document, recordId, field)}`, {
 		method: 'DELETE',
 		headers: headersOf(opts),
 	});
@@ -122,7 +139,7 @@ export async function requestWithCredential(
 	field: string,
 	providerRequest: CredentialRequest,
 ): Promise<RequestWithCredentialResult> {
-	return request<RequestWithCredentialResult>(`${opts.endpoint}${credentialPath(document, recordId, field)}/request`, {
+	return credentialRequest<RequestWithCredentialResult>(`${opts.endpoint}${credentialPath(document, recordId, field)}/request`, {
 		method: 'POST',
 		headers: { ...headersOf(opts), 'Content-Type': 'application/json' },
 		body: JSON.stringify(providerRequest),
@@ -131,7 +148,7 @@ export async function requestWithCredential(
 
 /** POST /rest/credentials/rekey — re-encrypts every credential with the server's current key. Admin only. Never throws. */
 export async function rekeyCredentials(opts: CredentialsClientOptions): Promise<RekeyCredentialsResult> {
-	return request<RekeyCredentialsResult>(`${opts.endpoint}/rest/credentials/rekey`, {
+	return credentialRequest<RekeyCredentialsResult>(`${opts.endpoint}/rest/credentials/rekey`, {
 		method: 'POST',
 		headers: { ...headersOf(opts), 'Content-Type': 'application/json' },
 		body: '{}',

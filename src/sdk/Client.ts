@@ -1606,6 +1606,7 @@ export { CREDENTIAL_ERROR_CODES, credentialPath } from './domains/credentials';
 export type {
 	ApiKeyCredentialInput,
 	CredentialErrorCode,
+	CredentialFailure,
 	CredentialInput,
 	CredentialKind,
 	CredentialPresence,
