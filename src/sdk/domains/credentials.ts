@@ -1,3 +1,4 @@
+import { AUDIT_NOT_RECORDED } from '../errors';
 import type { SharedError } from './patShared';
 import { requestWithStatus } from './patShared';
 
@@ -52,8 +53,8 @@ export type CredentialRequest = {
 export type CredentialProviderResponse = { status: number; headers: Record<string, string>; body: unknown };
 
 /**
- * `errors[].code` is the server's, or `failed` when the answer has none: an error without a code, a body that is not
- * JSON (a gateway's HTML in a 502/504), or no answer at all. `status` is the HTTP status, `0` when there was no answer.
+ * `errors[].code` is one of `CREDENTIAL_ERROR_CODES` or `AUDIT_NOT_RECORDED`, and `failed` for the rest: an error
+ * without a code from the list, a body that is not JSON (a gateway's HTML in a 502/504), or no answer at all. `status` is the HTTP status, `0` when there was no answer.
  * Mirrors `KonectyCredentialError` (`code`, `status`) in the Python SDK.
  */
 export type CredentialFailure = { success: false; status: number; errors: CredentialError[] };
@@ -90,6 +91,8 @@ export type CredentialErrorCode = typeof CREDENTIAL_ERROR_CODES[number];
 
 const headersOf = (opts: CredentialsClientOptions) => ({ Authorization: opts.accessKey ?? '' });
 
+const KNOWN_CODES: readonly unknown[] = [...CREDENTIAL_ERROR_CODES, AUDIT_NOT_RECORDED];
+
 async function credentialRequest<T extends { success: boolean }>(path: string, init: RequestInit): Promise<T> {
 	const { status, statusText, result } = await requestWithStatus<T>(path, init);
 	if (status > 0 && status < 400 && result.success !== false) {
@@ -97,7 +100,7 @@ async function credentialRequest<T extends { success: boolean }>(path: string, i
 	}
 	const { errors } = result as { errors?: CredentialError[] };
 	const received = Array.isArray(errors) && errors.length > 0 ? errors : [{ message: `${status} - ${statusText}` }];
-	return { success: false, status, errors: received.map(error => ({ ...error, code: error.code ?? 'failed' })) } as unknown as T;
+	return { success: false, status, errors: received.map(error => ({ ...error, code: KNOWN_CODES.includes(error.code) ? error.code : 'failed' })) } as unknown as T;
 }
 
 export const credentialPath = (document: string, recordId: string, field: string) =>
