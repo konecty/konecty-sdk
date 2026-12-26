@@ -211,6 +211,28 @@ describe('Konecty connector credentials', () => {
 		expect(result).to.deep.equal({ success: false, status, errors: [{ message: error.message, code }] });
 	});
 
+	// Equivalent Python test: tests/test_credentials.py::test_unknown_error_code_becomes_failed
+	it('turns a code outside CREDENTIAL_ERROR_CODES into failed', async () => {
+		capture('delete', SLOT_URL, 500, { success: false, errors: [{ message: 'boom', code: 'something-else' }] });
+
+		const result = await konecty().removeCredential('DemoConta', 'conta 1', 'github');
+
+		expect(result).to.deep.equal({ success: false, status: 500, errors: [{ message: 'boom', code: 'failed' }] });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_audit_not_recorded_keeps_its_own_error
+	it('keeps AUDIT_NOT_RECORDED, which says the same request can be repeated', async () => {
+		const errors = [{ message: 'audit', code: 'AUDIT_NOT_RECORDED' }];
+		capture('put', SLOT_URL, 503, { success: false, errors });
+
+		const result = await konecty().setCredential('DemoConta', 'conta 1', 'github', {
+			kind: 'apiKey',
+			apiKey: 'fake-api-key-value',
+		});
+
+		expect(result).to.deep.equal({ success: false, status: 503, errors });
+	});
+
 	// Equivalent Python test: tests/test_credentials.py::test_no_answer_becomes_failed_with_status_zero
 	it('returns failed with status 0 when there is no answer', async () => {
 		server.use(rest.post(`${ENDPOINT}/rest/credentials/rekey`, (_req, res) => res.networkError('no answer')));
