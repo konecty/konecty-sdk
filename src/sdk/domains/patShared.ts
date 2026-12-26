@@ -32,15 +32,24 @@ async function parseJsonBody(res: Response): Promise<unknown | null> {
  * `{ success: false, errors: [...] }` of the same shape.
  */
 export async function request<T extends { success: boolean }>(path: string, init: RequestInit): Promise<T> {
+	return (await requestWithStatus<T>(path, init)).result;
+}
+
+/** Same as {@link request}, with the HTTP status beside the result: `0` when there was no answer. */
+export async function requestWithStatus<T extends { success: boolean }>(
+	path: string,
+	init: RequestInit,
+): Promise<{ status: number; statusText: string; result: T }> {
 	try {
 		const res = await fetch(path, init);
 		const parsed = await parseJsonBody(res);
 		if (res.status >= 400) {
 			logger.error(`${res.status} ${res.statusText}`, { url: path, body: parsed });
 		}
-		return (parsed as T) ?? ({ success: false, errors: [{ message: `${res.status} - ${res.statusText}` }] } as unknown as T);
+		const result = (parsed as T) ?? ({ success: false, errors: [{ message: `${res.status} - ${res.statusText}` }] } as unknown as T);
+		return { status: res.status, statusText: res.statusText, result };
 	} catch (err) {
 		logger.error(err);
-		return { success: false, errors: [{ message: (err as Error).message }] } as unknown as T;
+		return { status: 0, statusText: '', result: { success: false, errors: [{ message: (err as Error).message }] } as unknown as T };
 	}
 }

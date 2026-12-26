@@ -92,6 +92,10 @@ Cada método do KonectyClient utiliza o endpoint do CRM indicado. A base URL é 
 | cancelPivotJob | DELETE | /rest/pivot/jobs/:id |
 | runPivotJob | polling | POST /rest/pivot/jobs, GET /rest/pivot/jobs/:id, GET /rest/pivot/jobs/:id/result |
 | impersonate | POST | /api/auth/impersonate |
+| setCredential | PUT | /rest/data/:document/:id/credential/:field |
+| removeCredential | DELETE | /rest/data/:document/:id/credential/:field |
+| requestWithCredential | POST | /rest/data/:document/:id/credential/:field/request |
+| rekeyCredentials | POST | /rest/credentials/rekey |
 | createPat | POST | /rest/auth/pat |
 | listPats | GET | /rest/auth/pat |
 | revokePat | DELETE | /rest/auth/pat/:id |
@@ -365,6 +369,15 @@ const client = new KonectyClient({ endpoint: '...', accessKey: '...' });
 const { stream, total } = await client.executeQueryJson(query);
 for await (const record of stream) { console.log(record); }
 ```
+
+## Credenciais de conectores
+
+O Konecty guarda o segredo que o servidor precisa usar (token OAuth com renovação, chave de API) de um campo do tipo `credential`, cifrado fora do registro (ADR-0031 do `konecty/Konecty`). O registro só mostra a presença `{ isSet, kind, updatedAt }`, e o segredo nunca volta ao chamador. Nenhum destes métodos lança: o chamador ramifica por `result.success`. A falha é `{ success: false, status, errors }`, com o `status` HTTP (`0` sem resposta) e o `errors[].code` de `CREDENTIAL_ERROR_CODES`, ou `failed` quando a resposta não traz um código dessa lista, o corpo não é JSON (o HTML de um gateway em 502/504) ou não houve resposta. A auditoria não gravada segue com `AUDIT_NOT_RECORDED`. Token OAuth (agente no `/mcp`) recebe `credential-oauth-forbidden`. Conflito com outra requisição (a credencial ou o registro mudou no meio) responde 409 `credential-conflict`: tente de novo. Resposta do servidor externo acima de 10 MB responde 502 `credential-response-too-large` (Hub #6709). Usar ou trocar a credencial exige poder editar o registro e o campo, com um acesso do próprio documento. A origem permitida é a de `allowedOrigins` ou, com `originFields`, a dos campos do registro (Hub #6557): se o conector do registro mudar, a chamada responde `credential-origin-not-allowed` até gravar a credencial de novo. Rede interna responde `credential-address-not-allowed`, e sessão de suporte, `IMPERSONATED_SESSION_FORBIDDEN`.
+
+- **setCredential(document, recordId, field, input)** — PUT. `input` é `{ kind: 'apiKey', apiKey }` ou `{ kind: 'oauth2', accessToken, refreshToken?, expiresIn?, expiresAt?, tokenUrl?, clientId?, clientSecret? }`; `refreshToken` exige `tokenUrl` (numa origem permitida) e `clientId`. Retorna a presença.
+- **removeCredential(document, recordId, field)** — DELETE. Apaga o segredo e limpa o campo.
+- **requestWithCredential(document, recordId, field, { method?, url, headers?, body? })** — POST `.../request`. O Konecty chama o provedor (só origens permitidas, sem seguir redirect), renova o OAuth quando preciso e devolve `{ status, headers, body }` (`headers` traz `content-type`, `location` e os `responseHeaders` do campo), com qualquer valor do segredo trocado por `[redacted]`.
+- **rekeyCredentials()** — POST /rest/credentials/rekey. Só admin. Recifra tudo com a chave atual e devolve `{ rekeyed, keyId }`.
 
 ## Personal Access Tokens e Service Accounts
 
