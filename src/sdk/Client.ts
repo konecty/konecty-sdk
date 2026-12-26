@@ -1556,7 +1556,7 @@ export type { KpiConfig, KpiResult } from './types/query';
  * (domain, expiry) would otherwise end up with two cookies of the same name.
  */
 export { exchangeGoogleCode, getGoogleLoginUrl, getLoginOptions, impersonate, KonectyGoogleSessionError, KonectyImpersonateError } from './domains/auth';
-export { CONFLICT, KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
+export { CONFLICT, KonectyApiError, KonectySortLimitError, SORT_ABOVE_MAX_PAGE_SIZE, MAX_SORTED_PAGE_SIZE, konectyErrorFromErrors } from './errors';
 export type { KonectyErrorItem } from './errors';
 export { AUDIT_NOT_RECORDED, KonectyAuditNotRecordedError } from './errors';
 /**

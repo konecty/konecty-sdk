@@ -16,12 +16,13 @@ const REFUSALS: Array<[string, number, string]> = [
 	['A_CODE_THE_SDK_DOES_NOT_KNOW', 403, 'no'],
 ];
 const UNCODED = { success: false, errors: [{ message: 'no' }] };
+const CODE_NOT_TEXT = { success: false, errors: [{ message: 'no', code: {} }] };
 const URL = 'http://localhost:3000';
 const DATA = '/rest/data/Product';
 const UPLOAD = '/rest/file/upload/ns/access/Product/p1/pictures';
 const DELETE_FILE = '/rest/file/delete/ns/access/Product/p1/pictures/a.txt';
 
-type Method = 'post' | 'put' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'delete';
 
 const bodyOf = (code: string, message: string) => ({ success: false, error: code, error_description: message, errors: [{ message, code }] });
 
@@ -71,14 +72,17 @@ describe('código das recusas de gravação (Konecty #6741)', () => {
 			answer(method, path, status, bodyOf(code, message));
 			const error = await caught(run);
 			expect(error).to.be.instanceOf(KonectyApiError);
-			expect(error).to.include({ name: 'KonectyApiError', code, message, status });
+			expect(error).to.include({ name: 'KonectyApiError', code, status });
+			expect((error as Error).message).to.equal(`${status} - ${status === 400 ? 'Bad Request' : 'Forbidden'}: ${message}`);
 			expect((error as KonectyApiError).errors).to.deep.equal([{ message, code }]);
 		});
 
-		it('KonectyModule lança com o código', async () => {
-			answer('post', DATA, status, bodyOf(code, message));
+		it('KonectyModule devolve na gravação e lança na leitura, com o código', async () => {
 			const module = new KonectyModule({ name: 'Product', collection: 'data.Product', label: {}, plurals: {} } as never, options);
-			expect(await caught(() => module.create({} as never))).to.include({ code, message });
+			answer('post', DATA, status, bodyOf(code, message));
+			expect(await module.create({} as never)).to.deep.equal({ success: false, errors: [{ message, code }] });
+			answer('get', `${DATA}/find`, status, bodyOf(code, message));
+			expect(await caught(() => module.find({} as never))).to.include({ code, message });
 		});
 	});
 
@@ -94,7 +98,7 @@ describe('código das recusas de gravação (Konecty #6741)', () => {
 	});
 
 	it.each(returning)('%s: sem código, segue o texto com o status', async (_name, method, path, run) => {
-		for (const body of [UNCODED, 'x', { success: false }]) {
+		for (const body of [UNCODED, CODE_NOT_TEXT, 'x', { success: false }]) {
 			answer(method, path, 403, body);
 			expect(await run()).to.deep.equal({ success: false, errors: ['403 - Forbidden'] });
 		}
@@ -112,8 +116,14 @@ describe('código das recusas de gravação (Konecty #6741)', () => {
 		expect((error as Error).message).to.equal('403 - Forbidden');
 	});
 
+	it('o erro de rede segue em texto', async () => {
+		server.use(rest.post(`${URL}${DATA}`, (_req, res) => res.networkError('down')));
+		const { errors } = await client.create('Product', {});
+		expect(errors?.[0]).to.be.a('string').and.to.contain('down');
+	});
+
 	it('sem mensagem do servidor, o erro traz o código', async () => {
 		answer('post', '/rest/subscriptions/Product/p1', 403, { success: false, errors: [{ code: 'insufficient_scope' }] });
-		expect(await caught(() => client.subscribe('Product', 'p1'))).to.include({ code: 'insufficient_scope', message: 'insufficient_scope' });
+		expect(await caught(() => client.subscribe('Product', 'p1'))).to.include({ code: 'insufficient_scope', message: '403 - Forbidden: insufficient_scope' });
 	});
 });

@@ -1,4 +1,4 @@
-import { AUDIT_NOT_RECORDED, errorFromResponseBody, KonectyAuditNotRecordedError } from '@konecty/sdk/errors';
+import { errorFromResponseBody, hasCode, KonectyErrorItem, konectyErrorFromErrors } from '@konecty/sdk/errors';
 import { KonectyResult } from '@konecty/sdk/types/konectyReturn';
 
 export default async function verifyResponseStatus<ResponseType extends Partial<KonectyResult>>(response: Response) {
@@ -8,10 +8,9 @@ export default async function verifyResponseStatus<ResponseType extends Partial<
 
 	const responseData = (await response.json()) as ResponseType;
 	if (responseData.success === false) {
-		// Com o storage `server`, a auditoria que falha na volta do servidor de arquivos vem em HTTP 200.
-		const refusal = responseData.errors?.find(error => error.code === AUDIT_NOT_RECORDED);
-		if (refusal != null) {
-			throw new KonectyAuditNotRecordedError(refusal.message);
+		// A recusa da camada de dados, e a auditoria que falha na volta do servidor de arquivos, vêm em HTTP 200.
+		if (responseData.errors?.some(hasCode)) {
+			throw konectyErrorFromErrors(responseData.errors as KonectyErrorItem[]);
 		}
 		throw new Error(responseData.errors?.map(error => error.message).join(', '));
 	}
