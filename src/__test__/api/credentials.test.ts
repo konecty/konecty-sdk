@@ -129,7 +129,7 @@ describe('Konecty connector credentials', () => {
 			apiKey: 'fake-api-key-value',
 		});
 
-		expect(result).to.deep.equal({ success: false, errors });
+		expect(result).to.deep.equal({ success: false, status: 409, errors });
 		expect(CREDENTIAL_ERROR_CODES).to.include('credential-conflict');
 	});
 
@@ -144,7 +144,7 @@ describe('Konecty connector credentials', () => {
 			url: 'https://provider.example/me',
 		});
 
-		expect(result).to.deep.equal({ success: false, errors });
+		expect(result).to.deep.equal({ success: false, status: 403, errors });
 	});
 
 	// Equivalent Python test: tests/test_credentials.py::test_proxy_refusals_come_back_with_their_code
@@ -159,7 +159,7 @@ describe('Konecty connector credentials', () => {
 			url: 'https://mcp.internal/mcp',
 		});
 
-		expect(result).to.deep.equal({ success: false, errors: [{ message, code }] });
+		expect(result).to.deep.equal({ success: false, status, errors: [{ message, code }] });
 		expect(CREDENTIAL_ERROR_CODES).to.include(code);
 	});
 
@@ -173,5 +173,51 @@ describe('Konecty connector credentials', () => {
 		});
 
 		expect(result).to.deep.equal({ success: true, data: { status: 200, headers, body: {} } });
+	});
+
+	const GATEWAY_HTML = '<html><body><h1>Gateway error</h1></body></html>';
+
+	// Equivalent Python test: tests/test_credentials.py::test_answers_without_an_errors_list_become_failed_with_the_status
+	it.each([
+		[502, 'text/html', GATEWAY_HTML, '502 - Bad Gateway'],
+		[504, 'text/html', GATEWAY_HTML, '504 - Gateway Timeout'],
+		[502, 'application/json', GATEWAY_HTML, '502 - Bad Gateway'],
+		[200, 'text/html', GATEWAY_HTML, '200 - OK'],
+		[404, 'application/json', '{"statusCode": 404, "error": "Not Found"}', '404 - Not Found'],
+	])('returns failed with the status for %i %s without an errors list', async (status, contentType, body, message) => {
+		server.use(
+			rest.post(`${SLOT_URL}/request`, (_req, res, ctx) =>
+				res.once(ctx.status(status), ctx.set('Content-Type', contentType), ctx.body(body)),
+			),
+		);
+
+		const result = await konecty().requestWithCredential('DemoConta', 'conta 1', 'github', {
+			url: 'https://provider.example/me',
+		});
+
+		expect(result).to.deep.equal({ success: false, status, errors: [{ message, code: 'failed' }] });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_server_errors_carry_the_http_status
+	it.each([
+		[409, { message: 'changed', code: 'credential-conflict' }, 'credential-conflict'],
+		[401, { message: 'Unauthorized' }, 'failed'],
+		[200, { message: 'refused', code: 'credential-invalid' }, 'credential-invalid'],
+	])('carries the HTTP status %i with the server errors', async (status, error, code) => {
+		capture('delete', SLOT_URL, status, { success: false, errors: [error] });
+
+		const result = await konecty().removeCredential('DemoConta', 'conta 1', 'github');
+
+		expect(result).to.deep.equal({ success: false, status, errors: [{ message: error.message, code }] });
+	});
+
+	// Equivalent Python test: tests/test_credentials.py::test_no_answer_becomes_failed_with_status_zero
+	it('returns failed with status 0 when there is no answer', async () => {
+		server.use(rest.post(`${ENDPOINT}/rest/credentials/rekey`, (_req, res) => res.networkError('no answer')));
+
+		const result = await konecty().rekeyCredentials();
+
+		expect(result).to.deep.include({ success: false, status: 0 });
+		expect(result).to.have.nested.property('errors[0].code', 'failed');
 	});
 });
