@@ -40,8 +40,8 @@ const base = (opts: PatClientOptions) => ({
 
 /**
  * POST /rest/auth/pat — creates a Personal Access Token for the caller's own
- * account. Requires a session/OAuth-authenticated caller (a PAT cannot mint
- * another PAT — D4 in the backend). Never throws on a 4xx/5xx: the response
+ * account. Requires a first-party session (a PAT cannot mint another PAT — D4
+ * in the backend — and an OAuth token gets `session_required`). Never throws on a 4xx/5xx: the response
  * body already carries a machine-readable `errors` array, so callers branch
  * on `result.success` instead of catching.
  */

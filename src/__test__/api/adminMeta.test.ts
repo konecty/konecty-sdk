@@ -258,7 +258,7 @@ describe('Konecty Admin Meta', () => {
 		});
 
 		// Equivalent Python test: tests/test_admin.py::test_upsert_meta_surfaces_the_requires_session_code
-		it('Should surface the 403 requires-session code for a PAT or OAuth credential', async () => {
+		it('Should surface the 403 requires-session code for a PAT', async () => {
 			const konecty = new KonectyClient({ endpoint: ENDPOINT, accessKey: 'fake-pat' });
 
 			server.use(

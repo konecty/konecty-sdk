@@ -163,6 +163,7 @@ export type ImpersonateTarget = { userId: string; code?: never } | { code: numbe
 /**
  * Error codes returned by `POST /api/auth/impersonate`, plus `IMPERSONATE_INVALID_TARGET`
  * raised locally (no request sent) when the target does not have exactly one key.
+ * A PAT gets `admin-credential-routes-require-session`; an OAuth token, `session_required`.
  */
 export type ImpersonateErrorCode =
 	| 'IMPERSONATE_FORBIDDEN'
@@ -170,7 +171,8 @@ export type ImpersonateErrorCode =
 	| 'IMPERSONATE_TARGET_NOT_FOUND'
 	| 'IMPERSONATE_TARGET_NOT_ALLOWED'
 	| 'IMPERSONATED_SESSION_FORBIDDEN'
-	| 'admin-credential-routes-require-session';
+	| 'admin-credential-routes-require-session'
+	| 'session_required';
 
 export type ImpersonateUser = {
 	_id: string;
@@ -213,6 +215,7 @@ const IMPERSONATE_ERROR_CODES: readonly ImpersonateErrorCode[] = [
 	'IMPERSONATE_TARGET_NOT_ALLOWED',
 	'IMPERSONATED_SESSION_FORBIDDEN',
 	'admin-credential-routes-require-session',
+	'session_required',
 ];
 
 function toImpersonateErrorCode(body: ImpersonateResponse | null): ImpersonateErrorCode | 'failed' {
