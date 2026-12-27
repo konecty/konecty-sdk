@@ -145,7 +145,7 @@ export type ValidateResult = {
 export type ModuleActionResult<T> = {
 	success: boolean;
 	data?: T[];
-	errors?: { message: string }[];
+	errors?: { message: string; code?: string }[];
 };
 
 export class KonectyModule<

@@ -109,6 +109,7 @@ describe('Konecty impersonate (support session)', () => {
 		{ name: '403 target not allowed', status: 403, code: 'IMPERSONATE_TARGET_NOT_ALLOWED', message: 'Target not allowed', expectedCode: 'IMPERSONATE_TARGET_NOT_ALLOWED' },
 		{ name: '403 caller is a support session', status: 403, code: 'IMPERSONATED_SESSION_FORBIDDEN', message: 'Support session cannot do this', expectedCode: 'IMPERSONATED_SESSION_FORBIDDEN' },
 		{ name: '403 credential routes require session', status: 403, code: 'admin-credential-routes-require-session', message: 'Requires a first-party session', expectedCode: 'admin-credential-routes-require-session' },
+		{ name: '403 OAuth token', status: 403, code: 'session_required', message: 'This route requires a user session; an OAuth token cannot be used', expectedCode: 'session_required' },
 		{ name: '404 target not found', status: 404, code: 'IMPERSONATE_TARGET_NOT_FOUND', message: 'Target not found', expectedCode: 'IMPERSONATE_TARGET_NOT_FOUND' },
 		{ name: '500 without code', status: 500, code: undefined, message: 'Internal server error', expectedCode: 'failed' },
 	];

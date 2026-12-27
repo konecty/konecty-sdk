@@ -8,8 +8,8 @@ import { request } from './patShared';
  * do core (hooks, doctor, reload, leitura por tipo) existem e são documentadas em
  * `docs/features.json`, mas não têm consumidor conhecido de SDK — YAGNI até que tenham.
  *
- * **Exige sessão first-party de admin.** PAT e token OAuth são recusados com `403` e o código
- * estável `admin-credential-routes-require-session`: metadado decide quem lê e escreve o quê, então
+ * **Exige sessão first-party de admin.** O PAT é recusado com `403` e o código estável
+ * `admin-credential-routes-require-session`; o token OAuth, com `session_required`. Metadado decide quem lê e escreve o quê, então
  * uma credencial delegada não o altera.
  */
 
@@ -24,7 +24,7 @@ export type AdminError = SharedError & { recordId?: string };
 /** `409` — o deployment carrega metadados de um diretório (`METADATA_DIR`); nada é gravável. */
 export const META_ADMIN_CONFIG_READ_ONLY_CODE = 'meta-admin-config-read-only';
 
-/** `403` — a rota exige sessão first-party; PAT e token OAuth são recusados. */
+/** `403` do PAT: a rota exige sessão first-party. O token OAuth recebe `session_required`. */
 export const ADMIN_ROUTES_REQUIRE_SESSION_CODE = 'admin-credential-routes-require-session';
 
 export type MetaDocumentSummary = {

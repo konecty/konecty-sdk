@@ -69,11 +69,11 @@ describe('auditoria não gravada (Hub #6105)', () => {
 	it.each([
 		...writes,
 		['updateAccess', 'put', () => client.updateAccess('Product', 'Default', {} as never)] as typeof writes[number],
-	])('%s: qualquer outra falha HTTP segue em texto, com o status', async (name, method, run) => {
+	])('%s: falha HTTP sem código segue em texto, com o status', async (name, method, run) => {
 		const path = name === 'updateAccess' ? '/rest/access/Product/Default' : '/rest/data/Product';
 		answer(method, path, 503, 'x');
 		expect(await run()).to.deep.equal({ success: false, errors: ['503 - Service Unavailable'] });
-		answer(method, path, 403, { success: false, errors: [{ message: 'no', code: 'FORBIDDEN' }] });
+		answer(method, path, 403, { success: false, errors: [{ message: 'no' }] });
 		expect(await run()).to.deep.equal({ success: false, errors: ['403 - Forbidden'] });
 	});
 

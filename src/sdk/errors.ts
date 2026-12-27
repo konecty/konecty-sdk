@@ -36,6 +36,29 @@ export const CONFLICT = 'CONFLICT';
 export type KonectyErrorItem = { message: string; code?: string; recordId?: string };
 
 /**
+ * Recusa com `code` do servidor e sem classe própria aqui: `insufficient_scope`, `session_required`, `FORBIDDEN`. `errors`
+ * traz os itens do servidor. Quando a resposta não foi HTTP 200, vem `status`, e `message` começa por ele, como antes:
+ * `403 - Forbidden: <mensagem do servidor>`.
+ *
+ * No SDK Python o equivalente é `KonectyAPIError`, com os mesmos itens em `args[0]`.
+ */
+export class KonectyApiError extends Error {
+	code: string;
+	errors: KonectyErrorItem[];
+	status?: number;
+
+	constructor(code: string, errors: KonectyErrorItem[], message?: string, status?: number) {
+		super(message || code);
+		this.name = 'KonectyApiError';
+		this.code = code;
+		this.errors = errors;
+		this.status = status;
+	}
+}
+
+export const hasCode = (error?: { code?: unknown }): boolean => typeof error?.code === 'string';
+
+/**
  * Lançado quando a ordenação pedida excede o teto. Carrega o `code` para o
  * chamador poder ramificar sem inspecionar a mensagem — mesmo contrato do
  * `KonectyGoogleSessionError`. Como estende `Error`, quem só lê `.message`
@@ -111,15 +134,28 @@ export function errorItemsFromResponseBody(status: number, statusText: string, r
 	return [{ message: `${status} - ${statusText}` }];
 }
 
-/** O erro que os métodos que lançam usam: só a auditoria não gravada tem classe própria; o resto segue com o status. */
+/** O erro que os métodos que lançam usam: com `code` no corpo, o de `konectyErrorFromErrors`; sem ele, segue o texto com o status. */
 export function errorFromResponseBody(status: number, statusText: string, raw: string): Error {
-	const refusal = parseErrorItems(raw)?.find(error => error?.code === AUDIT_NOT_RECORDED);
-	return refusal != null ? new KonectyAuditNotRecordedError(refusal.message) : new Error(`${status} - ${statusText}`);
+	const items = parseErrorItems(raw);
+	if (items?.some(hasCode) !== true) {
+		return new Error(`${status} - ${statusText}`);
+	}
+	const error = konectyErrorFromErrors(items);
+	return error instanceof KonectyApiError
+		? new KonectyApiError(error.code, error.errors, `${status} - ${statusText}: ${error.message}`, status)
+		: error;
 }
 
-/** Os `errors` dos métodos que devolvem a falha em vez de lançar: a auditoria não gravada leva o `code`; o resto segue em texto. */
+/**
+ * Os `errors` dos métodos que devolvem a falha em vez de lançar: a recusa do servidor leva o `code`; o resto segue em texto.
+ * A conferência é pela classe porque o erro de rede do `fetch` também tem `code` (`ECONNREFUSED`).
+ */
 export function errorsReturned(error: unknown): string[] | KonectyErrorItem[] {
-	return error instanceof KonectyAuditNotRecordedError ? [{ message: error.message, code: error.code }] : [(error as Error).message];
+	if (error instanceof KonectyApiError) {
+		return error.errors;
+	}
+	const { message, code } = error as Error & { code: string };
+	return Object.values(ERROR_BY_CODE).some(TypedError => error instanceof TypedError) ? [{ message, code }] : [message];
 }
 
 /**
@@ -128,8 +164,8 @@ export function errorsReturned(error: unknown): string[] | KonectyErrorItem[] {
  * para que a lista de códigos suportados seja legível de uma vez, ao lado da
  * lista equivalente no SDK Python (`_ERROR_BY_CODE` em `exceptions.py`).
  *
- * Todo código ausente daqui continua virando `Error` genérico, com a mensagem
- * do servidor preservada.
+ * Todo código ausente daqui vira `KonectyApiError`, com o código e a mensagem
+ * do servidor preservados.
  */
 const ERROR_BY_CODE: Record<string, new (message?: string) => Error> = {
 	[AUDIT_NOT_RECORDED]: KonectyAuditNotRecordedError,
@@ -156,5 +192,7 @@ export function konectyErrorFromErrors(errors: string[] | KonectyErrorItem[] | u
 		return new TypedError(typed.message);
 	}
 
-	return new Error(items.map(error => error?.message).filter(Boolean).join('\n'));
+	const message = items.map(error => error?.message).filter(Boolean).join('\n');
+	const code = items.find(hasCode)?.code;
+	return typeof code === 'string' ? new KonectyApiError(code, items, message) : new Error(message);
 }

@@ -1,7 +1,7 @@
 import fetch from 'isomorphic-fetch';
 
 import { KonectyClient, KonectyClientOptions } from '@konecty/sdk/Client';
-import { KonectyAuditNotRecordedError } from '@konecty/sdk/errors';
+import { errorsReturned, KonectyErrorItem } from '@konecty/sdk/errors';
 import { KonFiles } from '@konecty/sdk/types/files';
 import { KonectyResult, KonectyResultError } from '@konecty/sdk/types/konectyReturn';
 import NodeFormData from 'form-data';
@@ -14,7 +14,7 @@ const endpoints = {
 		`rest/file/delete/ns/access/${metaObject}/${recordCode ?? recordId}/${fieldName}/${fileName}`,
 };
 
-const errorItem = (error: Error) => ({ message: error.message, ...(error instanceof KonectyAuditNotRecordedError && { code: error.code }) });
+const errorItems = (error: unknown) => (errorsReturned(error) as Array<string | KonectyErrorItem>).map(item => (typeof item === 'string' ? { message: item } : item));
 
 export class FilesManager {
 	private files: File[] = [];
@@ -61,8 +61,7 @@ export class FilesManager {
 			return { success: true, data: file.toJson() };
 		} catch (e) {
 			console.error(e);
-			const error = e as Error;
-			return { success: false, errors: [errorItem(error)] };
+			return { success: false, errors: errorItems(e) };
 		}
 	}
 
@@ -79,8 +78,7 @@ export class FilesManager {
 			return { success: true };
 		} catch (e) {
 			console.error(e);
-			const error = e as Error;
-			return { success: false, errors: [errorItem(error)] };
+			return { success: false, errors: errorItems(e) };
 		}
 	}
 

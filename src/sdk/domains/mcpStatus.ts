@@ -36,7 +36,7 @@ export type McpStatus = { access: McpAccessLevel; connections: McpConnection[] }
 export type GetMcpStatusResult = { success: true; data: McpStatus } | { success: false; errors: McpStatusError[] };
 export type RevokeMcpConnectionResult = { success: true } | { success: false; errors: McpStatusError[] };
 
-/** Stable `errors[].code` for a caller that is not a first-party session (PAT or OAuth token). */
+/** Stable `errors[].code` for a PAT: the route needs a first-party session. An OAuth token gets `session_required`. */
 export const MCP_STATUS_REQUIRES_SESSION_CODE = 'mcp-status-requires-session';
 
 const base = (opts: McpStatusClientOptions) => ({

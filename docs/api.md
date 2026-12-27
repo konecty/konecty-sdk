@@ -370,7 +370,7 @@ for await (const record of stream) { console.log(record); }
 
 Nenhum destes métodos lança em 4xx/5xx: o corpo de resposta do CRM já é um `{ success: true, data }` ou `{ success: false, errors: [{ message }] }`, então o chamador rami­fica por `result.success` em vez de capturar exceção.
 
-**Self-service (própria conta, requer sessão/OAuth — nunca outro PAT):**
+**Self-service (própria conta, requer sessão — nunca outro PAT; token OAuth recebe `session_required`):**
 
 - **createPat(name, expiresAt?)** — POST /rest/auth/pat. `expiresAt` é uma string ISO opcional e deve estar no futuro. Retorna `{ success: true, data: { _id, token } }`; o `token` em claro só existe nesta resposta (show-once) — não é recuperável depois. Erros possíveis: nome inválido, papel do usuário fora do allowlist `mcpRoleIds` do Namespace, `expiresAt` no passado.
 - **listPats()** — GET /rest/auth/pat. Retorna `{ success: true, data: PatEntry[] }`, cada entrada com `_id`, `name`, `createdAt`, `expiresAt`, `lastUsedAt` — nunca o `hashedToken`.
@@ -424,12 +424,38 @@ A lista abaixo indica funcionalidades expostas pelo CRM que o SDK atualmente **n
 
 Referência das rotas do CRM: repositório Konecty em `src/server/routes/rest/` e `src/server/routes/api/`.
 
+## Recusas com código
+
+Quando a resposta de erro traz `code`, ele e a mensagem do servidor chegam a quem chama, qualquer que seja o código:
+
+- `create`, `update`, `delete`, `updateAccess` e o `FilesManager` não lançam, também por `KonectyModule`: `errors` traz os itens do servidor (`{ message, code }`).
+- Comentários, inscrições, notificações, troca de responsável, consultas salvas e jobs de pivot lançam `KonectyApiError`, com `.code`, `.errors`, `.status` e a mensagem do servidor depois do status: `403 - Forbidden: <mensagem>`. As leituras de `KonectyModule` lançam a mesma classe, com a mensagem do servidor, sem `.status`. Os códigos com classe própria seguem com a dela.
+
+Sem `code` no corpo, nada muda: vem o texto com o status, como `403 - Forbidden`. A troca de responsável recusada em HTTP 200 segue devolvida no corpo, sem lançar.
+
+Recusas de token OAuth, em servidor com a conferência de escopo:
+
+| Código | HTTP | Quando |
+| --- | --- | --- |
+| `insufficient_scope` | 403 | falta ao token o escopo que a operação pede (`write` ou `admin`) |
+| `session_required` | 403 | a rota só aceita a sessão da pessoa: `impersonate`, `kpat_`, conexões MCP, permissões e metadado |
+| `oauth_not_supported` | 403 | a rota não aceita token OAuth |
+
+O corpo malformado (lista que não é lista, por exemplo) traz `MALFORMED_REQUEST`, com HTTP 400, para qualquer credencial.
+
+```ts
+const { success, errors = [] } = await client.update('Contact', data, ids);
+const [error] = errors;
+if (!success && typeof error === 'object' && error.code === 'insufficient_scope') { /* peça autorização de novo, com `write` */ }
+```
+
+Equivalente Python: `KonectyAPIError`, com os mesmos itens em `args[0]`.
+
 ## Auditoria de conta de serviço
 
 O Konecty só faz a ação de uma conta de serviço depois de gravar a auditoria dela. Se não conseguir, responde HTTP 503 com o código `AUDIT_NOT_RECORDED`: nada foi gravado nem enviado, e o mesmo pedido pode ser repetido.
 
-- `create`, `update`, `delete`, `updateAccess` e o `FilesManager` não lançam: o código vem em `errors[0].code`.
-- Comentários, inscrições, notificações, troca de responsável, consultas salvas e jobs de pivot lançam `KonectyAuditNotRecordedError`, com `.code`.
+`create`, `update`, `delete`, `updateAccess` e o `FilesManager` devolvem o código em `errors[0].code`. Os métodos que lançam usam `KonectyAuditNotRecordedError`, com `.code`.
 
 ```ts
 import { AUDIT_NOT_RECORDED } from '@konecty/sdk/Client';
